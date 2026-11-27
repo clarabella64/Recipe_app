@@ -1,15 +1,18 @@
 {
   "expo": {
-    "name": "tmp.vUyU9kIOl7",
-    "slug": "tmp.vUyU9kIOl7",
+    "name": "Recipe App",
+    "slug": "recipe-app",
+    "scheme": "reciperapp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.armstrong.recipeapp"
     },
     "android": {
+      "package": "com.armstrong.recipeapp",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
