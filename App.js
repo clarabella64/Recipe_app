@@ -5,6 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import WeekScreen from './src/screens/WeekScreen';
 import FoodsScreen from './src/screens/FoodsScreen';
 import RecipesScreen from './src/screens/RecipesScreen';
+import ShoppingScreen from './src/screens/ShoppingScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -18,6 +19,7 @@ export default function App() {
         <Tab.Screen name="This week" component={WeekScreen} options={{ tabBarIcon: icon('📊') }} />
         <Tab.Screen name="My foods" component={FoodsScreen} options={{ tabBarIcon: icon('🥦') }} />
         <Tab.Screen name="Recipes" component={RecipesScreen} options={{ tabBarIcon: icon('🍳') }} />
+        <Tab.Screen name="Shopping" component={ShoppingScreen} options={{ tabBarIcon: icon('🛒') }} />
       </Tab.Navigator>
     </NavigationContainer>
   );
