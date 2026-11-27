@@ -1,0 +1,8 @@
+#!/bin/sh
+# Safety net: runs the tests again before anything is pushed to GitHub.
+echo "Running tests before push..."
+npm test -- --ci --silent || {
+  echo ""
+  echo "Tests failed - push stopped. Fix the failing tests, then push again."
+  exit 1
+}

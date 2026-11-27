@@ -1,0 +1,21 @@
+name: Tests
+
+# Runs the tests automatically on every push and pull request.
+# Turn on branch protection for main and require the "test" check,
+# so nothing merges unless the tests are green.
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Unit tests
+        run: npm test -- --ci

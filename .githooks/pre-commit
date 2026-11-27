@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs the tests before every commit. If any test fails, the commit is stopped,
+# so broken code never reaches GitHub.
+echo "Running tests before commit..."
+npm test -- --ci --silent || {
+  echo ""
+  echo "Tests failed - commit stopped. Fix the failing tests, then commit again."
+  exit 1
+}
