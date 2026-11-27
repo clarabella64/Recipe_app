@@ -1,0 +1,12 @@
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { signInAnonymously } from 'firebase/auth';
+import { app, auth } from './firebase';
+
+// The recipe function runs in London (europe-west2) and can take up to a minute or two.
+const suggest = httpsCallable(getFunctions(app, 'europe-west2'), 'suggestRecipes', { timeout: 300000 });
+
+export async function getRecipes({ stillToEat, daysAhead, include, exclude, dietaryPreference }) {
+  if (!auth.currentUser) await signInAnonymously(auth);
+  const { data } = await suggest({ stillToEat, daysAhead, include, exclude, dietaryPreference, count: 5 });
+  return data.recipes;
+}
