@@ -12,6 +12,7 @@ import { AppButton, Card, MacroPills, Stepper, Tag } from '../components/ui';
 const SAVED = 'recipes_by_day'; // { '2026-12-14': [recipes], ... } kept on the phone
 const DINNER_CHOICES = 3; // how many dinners to choose between each day
 const MEAL_ORDER = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1); // "moderate carb" becomes "Moderate carb"
 
 function RecipeCard({ recipe, day }) {
   const [open, setOpen] = useState(false);
@@ -92,18 +93,21 @@ function DayPicker({ days, date, onPick }) {
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <Pressable style={styles.sheet} onPress={() => {}}>
             <Text style={[type.heading, { marginBottom: spacing.sm }]}>Choose a day</Text>
-            {days.map((d) => (
-              <Pressable
-                key={d.date}
-                style={[styles.option, d.date === date && styles.optionOn]}
-                onPress={() => { onPick(d.date); setOpen(false); }}
-              >
-                <Text style={[styles.optionText, d.date < today && styles.past]}>
-                  {dayLabel(d.date)}{d.date === today ? '  · today' : ''}
-                </Text>
-                {!!d.carbLevel && <Text style={type.small}>{d.carbLevel}</Text>}
-              </Pressable>
-            ))}
+            <ScrollView>
+              {days.map((d) => (
+                <Pressable
+                  key={d.date}
+                  style={[styles.option, d.date === date && styles.optionOn]}
+                  onPress={() => { onPick(d.date); setOpen(false); }}
+                >
+                  <View style={styles.optionTop}>
+                    <Text style={[styles.optionText, d.date < today && styles.past]}>{dayLabel(d.date)}</Text>
+                    {d.date === today && <Tag label="Today" />}
+                  </View>
+                  {!!d.carbLevel && <Text style={type.small}>{cap(d.carbLevel)}</Text>}
+                </Pressable>
+              ))}
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -178,7 +182,7 @@ export default function RecipesScreen() {
         <Card>
           <View style={styles.metaRow}>
             <Text style={styles.leftTitle}>Still to eat that day</Text>
-            {!!selected.carbLevel && <Tag label={selected.carbLevel} />}
+            {!!selected.carbLevel && <Tag label={cap(selected.carbLevel)} />}
           </View>
           <MacroPills calories={kcal(left)} protein={left.protein} carbs={left.carb} fat={left.fat} />
         </Card>
@@ -234,15 +238,14 @@ const styles = StyleSheet.create({
   pickerDay: { ...type.heading, marginTop: 2 },
   chevron: { fontSize: 20, color: colors.primary },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: spacing.xl },
-  sheet: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.lg },
+  sheet: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.lg, maxHeight: '85%' },
   option: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.md,
+    gap: 2,
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
   },
+  optionTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   optionOn: { backgroundColor: colors.primarySoft },
   optionText: { ...type.body, fontWeight: '600' },
   past: { color: colors.muted, fontWeight: '400' },

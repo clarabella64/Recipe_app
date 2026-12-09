@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   sectionTitle: { ...type.heading },
   planRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md },
   rowLine: { borderTopWidth: 1, borderTopColor: colors.border },
-  planMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
+  planMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   planDay: { fontSize: 13, fontWeight: '700', color: colors.primary },
   planName: { ...type.body, fontWeight: '600' },
   remove: {
