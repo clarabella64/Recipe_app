@@ -1,43 +1,67 @@
 import React, { useState } from 'react';
-import { Button, ScrollView, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getWeeklyMacros } from '../services/macros';
 import { loadPrefs } from '../services/preferences';
 import { getRecipes } from '../services/recipes';
 import { addToPlan } from '../services/plan';
+import { colors, spacing, type } from '../theme';
+import { AppButton, Card, MacroPills, Stepper, Tag } from '../components/ui';
 
 function RecipeCard({ recipe }) {
   const [open, setOpen] = useState(false);
   const [servings, setServings] = useState(recipe.servings);
-  const [added, setAdded] = useState(false);
+  const [added, setAdded] = useState(false); // false, or the servings that were added
   const m = recipe.macrosPerServing;
+  const upToDate = added === servings;
+
+  async function add() {
+    await addToPlan(recipe, servings);
+    setAdded(servings);
+  }
+
   return (
-    <View style={styles.card}>
-      <TouchableOpacity onPress={() => setOpen(!open)}>
+    <Card>
+      <Pressable onPress={() => setOpen(!open)}>
+        <View style={styles.metaRow}>
+          <Tag label={recipe.meal} />
+          <Text style={type.small}>⏱ {recipe.minutes} min · serves {recipe.servings}</Text>
+        </View>
         <Text style={styles.name}>{recipe.name}</Text>
-        <Text style={styles.small}>{recipe.meal} · {recipe.minutes} min · serves {recipe.servings}</Text>
-        <Text style={styles.macros}>
-          Per serving: {m.calories} kcal · P {m.protein_g} g · C {m.carbs_g} g · F {m.fat_g} g
-        </Text>
-        <Text style={styles.link}>{open ? 'Hide recipe ▲' : 'Show recipe ▼'}</Text>
-      </TouchableOpacity>
+        <Text style={styles.perServing}>Per serving</Text>
+        <MacroPills calories={m.calories} protein={m.protein_g} carbs={m.carbs_g} fat={m.fat_g} />
+        <Text style={styles.link}>{open ? 'Hide recipe ▴' : 'Show recipe ▾'}</Text>
+      </Pressable>
+
       {open && (
         <View>
           <Text style={styles.sub}>Ingredients</Text>
           {recipe.ingredients.map((i, n) => (
-            <Text key={n}>• {i.quantity} {i.unit} {i.item}</Text>
+            <Text key={n} style={styles.line}>• {i.quantity} {i.unit} {i.item}</Text>
           ))}
           <Text style={styles.sub}>Method</Text>
-          {recipe.steps.map((s, n) => <Text key={n} style={{ marginBottom: 4 }}>{n + 1}. {s}</Text>)}
+          {recipe.steps.map((s, n) => (
+            <View key={n} style={styles.stepRow}>
+              <Text style={styles.stepNum}>{n + 1}</Text>
+              <Text style={[styles.line, { flex: 1 }]}>{s}</Text>
+            </View>
+          ))}
         </View>
       )}
+
+      <View style={styles.divider} />
       <View style={styles.planRow}>
-        <Button title="−" onPress={() => setServings(Math.max(1, servings - 1))} />
-        <Text style={styles.servings}>{servings} servings</Text>
-        <Button title="+" onPress={() => setServings(servings + 1)} />
-        <View style={{ flex: 1 }} />
-        <Button title={added ? 'Added ✓' : 'Add to plan'} onPress={async () => { await addToPlan(recipe, servings); setAdded(true); }} />
+        <Stepper value={servings} onChange={setServings} />
+        <Text style={styles.servingsLabel}>{servings === 1 ? 'serving' : 'servings'}</Text>
+        <AppButton
+          small
+          style={{ flex: 1 }}
+          variant={upToDate ? 'secondary' : 'primary'}
+          title={upToDate ? 'Added ✓' : added ? 'Update my week' : 'Add to my week'}
+          onPress={upToDate ? undefined : add}
+        />
       </View>
-    </View>
+      {upToDate && <Text style={styles.addedNote}>Added. The ingredients are on your Shopping list.</Text>}
+    </Card>
   );
 }
 
@@ -68,25 +92,50 @@ export default function RecipesScreen() {
     }
   }
 
+  const isError = status.startsWith('Error');
+
   return (
-    <ScrollView style={styles.page}>
-      <Button title={busy ? 'Working…' : 'Suggest recipes'} onPress={suggest} disabled={busy} />
-      {!!status && <Text style={styles.status}>{status}</Text>}
+    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+      <AppButton title={busy ? 'Finding recipes…' : '✨  Suggest recipes'} onPress={suggest} busy={busy} />
+      {!!status && <Text style={isError ? styles.error : styles.status}>{status}</Text>}
+
+      {recipes.length === 0 && !busy && !status && (
+        <Card style={styles.empty}>
+          <Text style={styles.emptyEmoji}>🍳</Text>
+          <Text style={styles.emptyTitle}>No recipes yet</Text>
+          <Text style={styles.emptyText}>
+            Tap Suggest recipes to get meals that fit the macros you still need this week, using your foods to include and avoid.
+          </Text>
+        </Card>
+      )}
+
       {recipes.map((r) => <RecipeCard key={r.name} recipe={r} />)}
-      <View style={{ height: 40 }} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: 16 },
-  status: { color: '#666', marginVertical: 12 },
-  card: { borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 12, padding: 12, marginTop: 12 },
-  name: { fontSize: 17, fontWeight: 'bold' },
-  small: { fontSize: 12, color: '#666', marginTop: 2 },
-  macros: { marginTop: 6 },
-  link: { color: '#2e7d32', marginTop: 6 },
-  sub: { fontWeight: 'bold', marginTop: 10, marginBottom: 4 },
-  planRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10, gap: 6 },
-  servings: { minWidth: 90, textAlign: 'center' },
+  page: { flex: 1 },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 40 },
+  status: { ...type.small, textAlign: 'center' },
+  error: { color: colors.danger, textAlign: 'center' },
+  empty: { alignItems: 'center', paddingVertical: spacing.xl },
+  emptyEmoji: { fontSize: 40, marginBottom: spacing.sm },
+  emptyTitle: { ...type.heading, marginBottom: spacing.xs },
+  emptyText: { ...type.small, fontSize: 15, textAlign: 'center', lineHeight: 21 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  name: { ...type.heading, fontSize: 19, marginBottom: spacing.sm },
+  perServing: { ...type.small, marginBottom: spacing.xs },
+  link: { color: colors.primary, fontWeight: '600', marginTop: spacing.md },
+  sub: { ...type.body, fontWeight: '700', marginTop: spacing.lg, marginBottom: spacing.xs },
+  line: { ...type.body, fontSize: 15, lineHeight: 22 },
+  stepRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
+  stepNum: {
+    width: 22, height: 22, borderRadius: 11, textAlign: 'center', lineHeight: 22, fontSize: 12, fontWeight: '700',
+    color: colors.primaryDark, backgroundColor: colors.primarySoft, overflow: 'hidden',
+  },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.md },
+  planRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  servingsLabel: { ...type.small, fontSize: 14, width: 56 },
+  addedNote: { ...type.small, color: colors.primaryDark, marginTop: spacing.sm },
 });
