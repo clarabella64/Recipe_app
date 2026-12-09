@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { signIn, signOut, getAccessToken } from '../services/fuelinAuth';
 import { getWeeklyMacros } from '../services/macros';
 import { dayCalories, dayLabel, kcal, todayISO } from '../utils/macros';
@@ -26,7 +27,7 @@ function DayCalories({ day, today }) {
   return (
     <View style={styles.kcalRow}>
       <Text style={[styles.kcalLine, { marginBottom: 0 }]}>
-        <Text style={styles.kcalActual}>{n(c.actual)}</Text> / {n(c.target)} kcal{c.status === 'none' ? ' so far' : ''}
+        <Text style={styles.kcalActual}>{n(c.actual)}</Text> / {n(c.target)} kcal{c.when === 'today' ? ' so far' : ''}
       </Text>
       {s && (
         <View style={[styles.badge, { backgroundColor: s.bg }]}>
@@ -73,27 +74,61 @@ export default function WeekScreen() {
   const [status, setStatus] = useState('');
   const [signedIn, setSignedIn] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pulling, setPulling] = useState(false);
+  const [updated, setUpdated] = useState(null); // when Fuelin was last read
+  const loading = useRef(false); // stops two reads running at once
 
-  async function load() {
+  // Reads the week from Fuelin.
+  const load = useCallback(async () => {
+    if (loading.current) return;
+    loading.current = true;
     try {
       setBusy(true);
       setStatus('');
       setWeek(await getWeeklyMacros());
+      setUpdated(new Date());
     } catch (e) {
       setStatus('Error: ' + e.message);
     } finally {
+      loading.current = false;
       setBusy(false);
     }
-  }
-
-  useEffect(() => {
-    getAccessToken().then((t) => { setSignedIn(!!t); if (t) load(); }).catch(() => {});
   }, []);
+
+  // Reads Fuelin again if signed in.
+  const refresh = useCallback(async () => {
+    const t = await getAccessToken().catch(() => null);
+    setSignedIn(!!t);
+    if (t) await load();
+  }, [load]);
+
+  // Fuelin can't tell the app when food is logged, so the app asks again:
+  // 1. every time this tab is opened,
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+
+  // 2. every time Claire comes back to the app (for example after logging food in the Fuelin app),
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refresh(); });
+    return () => sub.remove();
+  }, [refresh]);
+
+  // 3. and when she pulls the page down.
+  async function pullToRefresh() {
+    setPulling(true);
+    await load();
+    setPulling(false);
+  }
 
   const today = todayISO();
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.page}
+      contentContainerStyle={styles.content}
+      refreshControl={signedIn
+        ? <RefreshControl refreshing={pulling} onRefresh={pullToRefresh} colors={[colors.primary]} tintColor={colors.primary} />
+        : undefined}
+    >
       {!signedIn && (
         <Card style={styles.center}>
           <Text style={styles.bigEmoji}>📊</Text>
@@ -109,6 +144,11 @@ export default function WeekScreen() {
 
       {signedIn && !week && busy && <Text style={styles.status}>Loading this week…</Text>}
       {!!status && <Text style={styles.error}>{status}</Text>}
+      {week && updated && (
+        <Text style={styles.status}>
+          Updated from Fuelin at {updated.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · pull down to refresh
+        </Text>
+      )}
 
       {week && (
         <>

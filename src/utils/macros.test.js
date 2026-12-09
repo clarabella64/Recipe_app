@@ -63,10 +63,10 @@ test('dayCalories: green within 10%, amber 10-25%, red over 25%, over or under',
   expect(dayCalories(day(130, 130, 26), '2026-12-09').status).toBe('red'); // 30% over
 });
 
-test('dayCalories: no colour for future days, empty days, or today while still under', () => {
+test('dayCalories: no colour for future days or empty days; today is coloured against the full target', () => {
   const d = { protein: 50, carb: 50, fat: 10, proteinGoal: 100, carbGoal: 100, fatGoal: 20 };
   expect(dayCalories({ ...d, date: '2026-12-10' }, '2026-12-09').status).toBe('none'); // future
-  expect(dayCalories({ ...d, date: '2026-12-09' }, '2026-12-09').status).toBe('none'); // today, 50% under so far
+  expect(dayCalories({ ...d, date: '2026-12-09' }, '2026-12-09').status).toBe('red'); // today, 50% under so far
   expect(dayCalories({ ...d, date: '2026-12-09', protein: 130, carb: 130, fat: 26 }, '2026-12-09').status).toBe('red'); // today, already 30% over
   expect(dayCalories({ ...d, date: '2026-12-08', protein: 0, carb: 0, fat: 0 }, '2026-12-09').status).toBe('none'); // nothing logged
 });
