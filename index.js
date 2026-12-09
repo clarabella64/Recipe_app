@@ -1,3 +1,4 @@
+// Entry point: tells Expo which component is the app (App.js).
 import { registerRootComponent } from 'expo';
 
 import App from './App';

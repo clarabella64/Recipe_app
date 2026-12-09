@@ -70,3 +70,40 @@ test('dayCalories: no colour for future days or empty days; today is coloured ag
   expect(dayCalories({ ...d, date: '2026-12-09', protein: 130, carb: 130, fat: 26 }, '2026-12-09').status).toBe('red'); // today, already 30% over
   expect(dayCalories({ ...d, date: '2026-12-08', protein: 0, carb: 0, fat: 0 }, '2026-12-09').status).toBe('none'); // nothing logged
 });
+
+// Edge cases: odd or missing data from Fuelin.
+test('summariseWeek copes with no answer at all, and with numbers sent as text or missing', () => {
+  expect(summariseWeek(null, '2026-11-27').days).toEqual([]);
+  const r = summariseWeek({ days: [{ date: '2026-11-27', protein: '10', carbGoal: '50' }] }, '2026-11-27');
+  expect(r.eaten).toEqual({ protein: 10, carb: 0, fat: 0 });
+  expect(r.goal).toEqual({ protein: 0, carb: 50, fat: 0 });
+});
+
+test('dayLeft treats missing values as 0 and reads numbers sent as text', () => {
+  expect(dayLeft({})).toEqual({ protein: 0, carb: 0, fat: 0 });
+  expect(dayLeft({ proteinGoal: '120', protein: '20' })).toEqual({ protein: 100, carb: 0, fat: 0 });
+});
+
+test('dayLabel handles month and year ends', () => {
+  expect(dayLabel('2026-12-31')).toBe('Thursday 31 Dec');
+  expect(dayLabel('2027-01-01')).toBe('Friday 1 Jan');
+});
+
+test('dayCalories says whether a day is past, today or future, and by how much it is off', () => {
+  const d = { protein: 110, carb: 110, fat: 22, proteinGoal: 100, carbGoal: 100, fatGoal: 20 }; // 1078 of 980 kcal
+  expect(dayCalories({ ...d, date: '2026-12-08' }, '2026-12-09')).toMatchObject({ when: 'past', status: 'green' });
+  expect(dayCalories({ ...d, date: '2026-12-09' }, '2026-12-09').when).toBe('today');
+  expect(dayCalories({ ...d, date: '2026-12-10' }, '2026-12-09').when).toBe('future');
+  expect(dayCalories({ ...d, date: '2026-12-08' }, '2026-12-09').offBy).toBeCloseTo(0.1);
+});
+
+test('dayCalories has no colour when there is no target', () => {
+  const c = dayCalories({ date: '2026-12-08', protein: 50, carb: 50, fat: 10 }, '2026-12-09');
+  expect(c).toMatchObject({ target: 0, actual: 490, offBy: 0, status: 'none' });
+});
+
+test('dayCalories: just over 25% off is red, exactly 25% is amber', () => {
+  const goal = { proteinGoal: 100, carbGoal: 100, fatGoal: 0, date: '2026-12-08' }; // target 800 kcal
+  expect(dayCalories({ ...goal, protein: 75, carb: 75 }, '2026-12-09').status).toBe('amber'); // 600 = 25% under
+  expect(dayCalories({ ...goal, protein: 74, carb: 75 }, '2026-12-09').status).toBe('red'); // 596 = 25.5% under
+});

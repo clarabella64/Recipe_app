@@ -1,3 +1,5 @@
+// Shopping tab: the meals added to the week, and one shopping list built from them, grouped by aisle with tick boxes.
+// The plan and the ticks are saved on the phone.
 import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -8,6 +10,7 @@ import { dayLabel } from '../utils/macros';
 import { colors, spacing, type } from '../theme';
 import { AppButton, Card, Tag } from '../components/ui';
 
+// Where the ticked items are saved on the phone.
 const TICKS = 'shopping_ticks';
 
 // A little picture for each supermarket aisle.
@@ -23,6 +26,7 @@ const AISLE_EMOJI = {
   Other: '🛍️',
 };
 
+// The Shopping screen. Shows a friendly card while the plan is empty.
 export default function ShoppingScreen() {
   const [plan, setPlan] = useState([]);
   const [ticks, setTicks] = useState({});

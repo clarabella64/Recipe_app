@@ -1,5 +1,14 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## This project
+
+- JavaScript (no TypeScript), Expo SDK 58, runs in Expo Go. See [README.md](README.md), [architecture.md](architecture.md), [prd.md](prd.md), [testing.md](testing.md).
+- Changes are usually given as step files in `steps/`. Follow them exactly and change nothing else; flag anything that looks wrong instead of silently "fixing" it.
+- Claire runs the app and deploys Cloud Functions herself (`firebase deploy --only functions:<name>`). Don't deploy unless asked.
+- Fuelin is read-only: never call or enable Fuelin tools that change data.
+- Every change keeps the regression pack green: `npm run test:regression` (lint + unit + functional + Cloud Function tests). New logic gets unit tests, new user-visible behaviour gets a functional test in `tests/functional/`, and every bug fix gets a regression test.
+- Keep comments short and in plain English: a header comment per file, and one per exported function or component.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
@@ -16,18 +25,18 @@ Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
 npx expo start              # start the dev server
 npx expo lint               # lint
-npx tsc --noEmit            # typecheck
+npm test                    # all tests (unit, functional, Cloud Functions)
+npm run test:regression     # lint + all tests with coverage: the regression pack
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run the regression pack before declaring any task done.
 
 ## Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- This project uses **React Navigation** bottom tabs, set up in `App.js`, with screens in `src/screens/`. It does not use Expo Router; don't migrate to it unless asked.
+- Docs: https://reactnavigation.org/docs/bottom-tab-navigator
 
 ## Building with EAS
 

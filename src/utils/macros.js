@@ -1,5 +1,6 @@
 // Pure maths for the weekly macros. No Fuelin calls in here, so it's easy to test.
 
+// Calories from macros: 4 kcal per gram of protein and of carbs, 9 per gram of fat.
 export const kcal = (m) => Math.round(m.protein * 4 + m.carb * 4 + m.fat * 9);
 
 // Today's date as YYYY-MM-DD in the phone's own time zone.
@@ -8,7 +9,9 @@ export function todayISO(now = new Date()) {
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
+// Adds up one field across days, e.g. total(days, 'protein'). Missing values count as 0.
 const total = (days, key) => days.reduce((t, d) => t + (Number(d[key]) || 0), 0);
+// Protein, carb and fat totals across days. With suffix 'Goal' it totals the goals instead of what was eaten.
 const macrosOf = (days, suffix = '') => ({
   protein: total(days, 'protein' + suffix),
   carb: total(days, 'carb' + suffix),

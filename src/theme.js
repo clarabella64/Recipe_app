@@ -21,10 +21,13 @@ export const macro = {
   fat: { bar: '#4A8FD6', bg: '#E3EEFA', fg: '#245C9A' },
 };
 
+// Gaps and padding, from extra small to extra large.
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 
+// How rounded corners are. pill gives fully rounded ends.
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
 
+// Text styles shared by every screen.
 export const type = {
   title: { fontSize: 22, fontWeight: '700', color: colors.text },
   heading: { fontSize: 18, fontWeight: '700', color: colors.text },

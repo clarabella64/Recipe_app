@@ -1,3 +1,4 @@
+// Connects the app to its Firebase project, for anonymous sign-in and calling the Cloud Functions.
 import { initializeApp } from 'firebase/app';
 import { Platform } from 'react-native';
 import { getAuth, initializeAuth, getReactNativePersistence } from 'firebase/auth';
@@ -13,9 +14,10 @@ const firebaseConfig = {
   appId: '1:28229927109:web:b85c6703ec3122e31370ac',
 };
 
+// The Firebase app. The recipe and coach services use it to reach the Cloud Functions.
 export const app = initializeApp(firebaseConfig);
 
-// Same set-up as Championes: remember the sign-in on the phone.
+// Firebase sign-in, remembered on the phone between launches (on the web, the browser remembers it).
 export const auth = Platform.OS === 'web'
   ? getAuth(app)
   : initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });

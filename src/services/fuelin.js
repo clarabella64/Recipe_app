@@ -1,10 +1,13 @@
 // Talks to the Fuelin MCP (JSON-RPC over HTTPS).
 import { MCP_URL, getAccessToken } from './fuelinAuth';
 
+// One MCP session is shared by the whole app.
 let sessionId = null;
 let nextId = 1;
 let ready = false;
 
+// Sends one JSON-RPC message to Fuelin with the signed-in token and returns its result.
+// Copes with plain JSON and event-stream answers. A 401 means the sign-in has expired.
 async function rpc(method, params, notification = false) {
   const token = await getAccessToken();
   if (!token) throw new Error('Not signed in to Fuelin');
@@ -40,6 +43,7 @@ async function rpc(method, params, notification = false) {
   return msg && msg.result;
 }
 
+// Starts the MCP session once (initialize, then initialized). Later calls reuse it.
 async function connect() {
   if (ready) return;
   await rpc('initialize', {
@@ -51,11 +55,13 @@ async function connect() {
   ready = true;
 }
 
+// Lists the tools Fuelin offers. Useful for exploring; the app's screens don't use it.
 export async function listTools() {
   await connect();
   return (await rpc('tools/list')).tools; // [{ name, description, inputSchema }]
 }
 
+// Calls one Fuelin tool, e.g. callTool('get_week_summary'). Returns { text, structured, isError }.
 export async function callTool(name, args = {}) {
   await connect();
   const r = await rpc('tools/call', { name, arguments: args });

@@ -1,3 +1,5 @@
+// Recipes tab: pick a day, see what's still to eat that day, and ask Claude for a breakfast, lunch, snack
+// and a choice of dinners. Recipes are saved for each day on the phone, and any of them can be added to the week.
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,9 +13,12 @@ import { AppButton, Card, MacroPills, Stepper, Tag } from '../components/ui';
 
 const SAVED = 'recipes_by_day'; // { '2026-12-14': [recipes], ... } kept on the phone
 const DINNER_CHOICES = 3; // how many dinners to choose between each day
+// The order meals are shown in on a day.
 const MEAL_ORDER = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1); // "moderate carb" becomes "Moderate carb"
 
+// One recipe card. Tap it to show the ingredients and method. The − / + sets servings, and the button adds it
+// to that day in the plan, or updates the servings if it was already added.
 function RecipeCard({ recipe, day }) {
   const [open, setOpen] = useState(false);
   const [servings, setServings] = useState(recipe.servings);
@@ -115,6 +120,7 @@ function DayPicker({ days, date, onPick }) {
   );
 }
 
+// The Recipes screen. Reads Fuelin's week when it opens, shows the chosen day's saved recipes, and asks for new ones.
 export default function RecipesScreen() {
   const [week, setWeek] = useState(null);
   const [date, setDate] = useState(todayISO());
@@ -139,6 +145,7 @@ export default function RecipesScreen() {
   const recipes = [...(byDay[date] || [])].sort((a, b) => (MEAL_ORDER[a.meal] ?? 9) - (MEAL_ORDER[b.meal] ?? 9));
   const dinnerCount = recipes.filter((r) => r.meal === 'Dinner').length;
 
+  // Asks the recipe function for the chosen day's meals, then saves them for that day.
   async function suggest() {
     try {
       setBusy(true);

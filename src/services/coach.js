@@ -1,3 +1,4 @@
+// Sends a chat to the coach Cloud Function (askCoach), with Claire's Fuelin sign-in and food choices.
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { signInAnonymously } from 'firebase/auth';
 import { app, auth } from './firebase';
@@ -8,6 +9,7 @@ import { loadPrefs } from './preferences';
 const ask = httpsCallable(getFunctions(app, 'europe-west2'), 'askCoach', { timeout: 300000 });
 
 // chat = [{ role: 'user' | 'assistant', text }], oldest first, last one from the user.
+// Signs in to Firebase if needed and returns the coach's reply text. Throws if not signed in to Fuelin.
 export async function askCoach(chat) {
   if (!auth.currentUser) await signInAnonymously(auth);
   const fuelinToken = await getAccessToken();

@@ -1,3 +1,4 @@
+// Gets this week's numbers from Fuelin for the This week and Recipes tabs.
 import { callTool } from './fuelin';
 import { summariseWeek } from '../utils/macros';
 

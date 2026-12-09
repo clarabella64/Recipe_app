@@ -1,7 +1,9 @@
+// Shared building blocks every screen uses: buttons, cards, labels, macro pills and the − / + stepper.
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, macro, radius, spacing } from '../theme';
 
+// Colours for each AppButton variant.
 const VARIANTS = {
   primary: { bg: colors.primary, border: colors.primary, text: '#FFFFFF' },
   secondary: { bg: colors.primarySoft, border: colors.primarySoft, text: colors.primaryDark },

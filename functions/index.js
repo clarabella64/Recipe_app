@@ -1,5 +1,6 @@
 // Recipe App Cloud Functions.
-// suggestRecipes: asks Claude for recipes that fit the macros still to eat this week.
+// suggestRecipes: asks Claude for recipes that fit the macros still to eat (this week, or one chosen day).
+// askCoach: the nutrition coach chat, further down.
 // The Anthropic key is a Firebase secret (ANTHROPIC_API_KEY) and never ships in the app.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
@@ -10,6 +11,7 @@ const { z } = require('zod');
 
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 
+// The exact shape Claude must answer in (checked with zod), so the app always gets the fields it needs.
 const Ingredient = z.object({
   item: z.string(),
   quantity: z.number(),
@@ -33,6 +35,8 @@ const Recipe = z.object({
 });
 const RecipeList = z.object({ recipes: z.array(Recipe) });
 
+// Called from the app (signed in to Firebase). Input: stillToEat, include, exclude, dietaryPreference, and for one
+// day also day, carbLevel, cuisines, spice and dinnerOptions. Returns { recipes: [...] }.
 exports.suggestRecipes = onCall(
   { secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300, memory: '512MiB', region: 'europe-west2' },
   async (request) => {
@@ -117,6 +121,7 @@ const FUELIN_READ_TOOLS = [
   'get_test_results', 'get_dietary_profile', 'get_saved_meals',
 ];
 
+// The coach's instructions (system prompt), with today's date and Claire's food choices filled in.
 function coachInstructions(today, include, exclude) {
   return `You are a sports nutrition assistant for an endurance athlete who uses Fuelin.
 Today is ${today}.
@@ -137,6 +142,7 @@ How to work:
 - You give general sports nutrition guidance, not medical advice.`;
 }
 
+// Called from the app with { fuelinToken, chat, include, exclude }. Returns { reply }.
 exports.askCoach = onCall(
   { secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300, memory: '512MiB', region: 'europe-west2' },
   async (request) => {

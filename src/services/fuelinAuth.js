@@ -1,14 +1,17 @@
+// Fuelin sign-in (OAuth with PKCE). Keeps the tokens in the phone's secure storage and refreshes them when needed.
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
 import * as Linking from 'expo-linking';
 import * as Crypto from 'expo-crypto';
 
+// Closes the sign-in browser window if it opened the app (needed on web).
 WebBrowser.maybeCompleteAuthSession();
 
 const FUELIN = 'https://mcp.fuelin.com';
 export const MCP_URL = `${FUELIN}/mcp`;
 
+// Fuelin's sign-in addresses.
 const discovery = {
   authorizationEndpoint: `${FUELIN}/oauth/authorize`,
   tokenEndpoint: `${FUELIN}/api/oauth/token`,
@@ -46,12 +49,14 @@ async function getClientId() {
   return client_id;
 }
 
+// Saves the tokens securely, keeping the old refresh token if Fuelin didn't send a new one.
 async function saveTokens(tokenResponse, oldRefresh) {
   const cfg = tokenResponse.getRequestConfig();
   if (!cfg.refreshToken && oldRefresh) cfg.refreshToken = oldRefresh;
   await SecureStore.setItemAsync('fuelin_tokens', JSON.stringify(cfg));
 }
 
+// Opens Fuelin's login page, checks the answer belongs to this sign-in (state), and swaps the code for tokens.
 export async function signIn() {
   const clientId = await getClientId();
   const returnUrl = appReturnUrl();
@@ -87,10 +92,12 @@ export async function signIn() {
   await saveTokens(tokens);
 }
 
+// Forgets the Fuelin tokens on this phone.
 export async function signOut() {
   await SecureStore.deleteItemAsync('fuelin_tokens');
 }
 
+// Returns a working Fuelin access token, refreshing it first if it has expired. null if not signed in.
 export async function getAccessToken() {
   const raw = await SecureStore.getItemAsync('fuelin_tokens');
   if (!raw) return null;

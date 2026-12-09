@@ -34,3 +34,25 @@ test('puts items with no aisle under Other', () => {
 test('an empty plan gives an empty list', () => {
   expect(buildShoppingList([])).toEqual({});
 });
+
+// Edge cases.
+test('a recipe with no serving count is treated as serving 1', () => {
+  const plan = [{ recipe: { ingredients: [onion(1)] }, servings: 3 }];
+  expect(buildShoppingList(plan)['Fruit & veg'][0].quantity).toBe(3);
+});
+
+test('rounds quantities to one decimal place', () => {
+  const plan = [{ recipe: { servings: 3, ingredients: [onion(1)] }, servings: 1 }]; // 0.333…
+  expect(buildShoppingList(plan)['Fruit & veg'][0].quantity).toBe(0.3);
+});
+
+test('each item gets a stable key (item|unit, lower case) used to remember ticks', () => {
+  const plan = [{ recipe: { servings: 1, ingredients: [{ item: ' Red Onion ', quantity: 1, unit: 'PCS', aisle: 'Fruit & veg' }] }, servings: 1 }];
+  expect(buildShoppingList(plan)['Fruit & veg'][0].key).toBe('red onion|pcs');
+});
+
+test('does not change the recipes it was given', () => {
+  const recipe = { servings: 1, ingredients: [onion(1)] };
+  buildShoppingList([{ recipe, servings: 5 }]);
+  expect(recipe.ingredients[0].quantity).toBe(1);
+});

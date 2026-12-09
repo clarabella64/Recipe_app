@@ -1,8 +1,9 @@
 #!/bin/sh
-# Safety net: runs the tests again before anything is pushed to GitHub.
-echo "Running tests before push..."
-npm test -- --ci --silent || {
+# Safety net before anything reaches GitHub: runs the full regression pack
+# (lint + unit + functional + Cloud Function tests, with coverage). If anything fails, the push is stopped.
+echo "Running the regression pack before push..."
+npm run test:regression -- --silent || {
   echo ""
-  echo "Tests failed - push stopped. Fix the failing tests, then push again."
+  echo "Regression pack failed - push stopped. Fix the problems above, then push again."
   exit 1
 }

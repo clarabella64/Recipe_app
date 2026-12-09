@@ -1,9 +1,13 @@
+// My foods tab: foods to include and avoid, dinner styles and spice level.
+// Every change is saved on the phone straight away and used when asking for recipes.
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DEFAULT_PREFS, loadPrefs, savePrefs, importFuelinAvoids } from '../services/preferences';
 import { colors, radius, spacing, type } from '../theme';
 import { AppButton, Card } from '../components/ui';
 
+// One food list card (include or avoid): a box to add a food, and chips that remove a food when tapped.
+// A food already in the list (whatever its capitals) isn't added twice.
 function FoodList({ title, hint, foods, onAdd, onRemove, chipBg, chipFg }) {
   const [text, setText] = useState('');
   const add = () => {
@@ -58,6 +62,7 @@ const CUISINES = [
   { name: 'British', emoji: '🥧' },
 ];
 
+// Spice levels. id is what gets saved and sent to the recipe function.
 const SPICE = [
   { id: 'none', label: 'No heat', icon: '🚫' },
   { id: 'mild', label: 'Mild', icon: '🌶️' },
@@ -65,6 +70,7 @@ const SPICE = [
   { id: 'hot', label: 'Hot', icon: '🌶️🌶️🌶️' },
 ];
 
+// The My foods screen. Loads the saved choices when it opens and saves every change.
 export default function FoodsScreen() {
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [status, setStatus] = useState('');

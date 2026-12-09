@@ -27,13 +27,18 @@
     "test": "jest",
     "test:coverage": "jest --coverage",
     "prepare": "git config core.hooksPath .githooks || true",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test:unit": "jest --selectProjects unit functions",
+    "test:functional": "jest --selectProjects functional",
+    "test:regression": "expo lint && jest --ci --coverage"
   },
   "private": true,
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "jest": "~30.5.2",
-    "jest-expo": "~58.0.16"
+    "jest-expo": "~58.0.16",
+    "test-renderer": "^1.3.3"
   }
 }

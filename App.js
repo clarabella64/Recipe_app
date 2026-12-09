@@ -1,3 +1,4 @@
+// The app's root: five bottom tabs (This week, My foods, Recipes, Shopping, Coach) in the app's own colours.
 import React from 'react';
 import { Text } from 'react-native';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
@@ -24,12 +25,13 @@ const navTheme = {
   },
 };
 
-// Emoji tab icons, same idea as Championes.
+// Makes a tab-bar icon from an emoji: full strength on the open tab, faded on the others.
 const icon = (emoji) => {
   const TabIcon = ({ focused }) => <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.45 }}>{emoji}</Text>;
   return TabIcon;
 };
 
+// The navigation container and tab bar. Each tab's name is also its screen title.
 export default function App() {
   return (
     <NavigationContainer theme={navTheme}>

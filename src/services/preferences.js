@@ -1,3 +1,4 @@
+// Claire's food choices (foods to include and avoid, dinner styles, spice), saved on the phone.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { callTool } from './fuelin';
 
@@ -12,11 +13,13 @@ export async function loadPrefs() {
   return { ...DEFAULT_PREFS, ...(raw ? JSON.parse(raw) : {}) };
 }
 
+// Saves all the food choices at once.
 export async function savePrefs(prefs) {
   await AsyncStorage.setItem(KEY, JSON.stringify(prefs));
 }
 
-// Adds Fuelin's own avoid and intolerance lists to "exclude" (read-only call, no duplicates).
+// Adds Fuelin's own avoid and intolerance lists to "exclude" (read-only call, no duplicates),
+// and keeps Fuelin's diet type as dietaryPreference. Returns the updated choices; the caller saves them.
 export async function importFuelinAvoids(prefs) {
   const r = await callTool('get_dietary_profile', {});
   if (r.isError) throw new Error(r.text || 'Fuelin could not load your food profile');

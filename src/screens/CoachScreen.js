@@ -1,3 +1,4 @@
+// Coach tab: a chat with the nutrition coach (the askCoach Cloud Function), which reads Fuelin to answer.
 import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -6,12 +7,14 @@ import { askCoach } from '../services/coach';
 import { colors, radius, spacing, type } from '../theme';
 import { AppButton, Card } from '../components/ui';
 
+// Example questions on the welcome card. Tapping one sends it.
 const STARTERS = [
   'How am I doing on my macros this week?',
   'Plan my meals for tomorrow',
   'What should I eat before my next long session?',
 ];
 
+// The Coach screen: the chat so far, a thinking bubble while waiting, and a box to type a question.
 export default function CoachScreen() {
   const [chat, setChat] = useState([]);
   const [text, setText] = useState('');
@@ -21,6 +24,7 @@ export default function CoachScreen() {
   // Errors are shown on screen but never sent to the coach.
   const forCoach = (list) => list.filter((m) => m.role !== 'error');
 
+  // Sends a question (a tapped starter, or what's typed) with the chat so far, then adds the coach's reply.
   async function send(question) {
     const q = (question || text).trim();
     if (!q || busy) return;
