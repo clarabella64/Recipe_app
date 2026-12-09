@@ -1,0 +1,7 @@
+Starting project at /Users/clarabell/Recipe_app
+› Port 8081 is running this app in another window
+  /Users/clarabell/Recipe_app (pid 49249)
+Input is required, but 'npx expo' is in non-interactive mode.
+Required input:
+> Use port 8082 instead?
+› Skipping dev server
