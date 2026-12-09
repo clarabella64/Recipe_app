@@ -1,4 +1,4 @@
-import { summariseWeek, kcal, todayISO } from './macros';
+import { summariseWeek, kcal, todayISO, dayLeft, dayLabel } from './macros';
 
 const day = (date, protein, carb, fat, proteinGoal, carbGoal, fatGoal) =>
   ({ date, protein, carb, fat, proteinGoal, carbGoal, fatGoal });
@@ -41,4 +41,13 @@ test('kcal uses 4 per gram of protein and carbs, 9 per gram of fat', () => {
 
 test("todayISO gives the phone's local date as YYYY-MM-DD", () => {
   expect(todayISO(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+});
+
+test('dayLeft is the day\'s goal minus what was eaten, never below zero', () => {
+  const d = { protein: 50, carb: 300, fat: 0, proteinGoal: 150, carbGoal: 200, fatGoal: 70 };
+  expect(dayLeft(d)).toEqual({ protein: 100, carb: 0, fat: 70 });
+});
+
+test('dayLabel turns a date into a friendly day name', () => {
+  expect(dayLabel('2026-12-14')).toBe('Monday 14 Dec');
 });

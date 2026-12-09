@@ -43,7 +43,19 @@ exports.suggestRecipes = onCall(
       exclude = [],
       dietaryPreference = 'omnivore',
       count = 5,
+      day = '', // e.g. "Monday 14 Dec". When set, plan that one day.
+      carbLevel = '', // Fuelin's carb level for that day, e.g. "Low carb"
     } = request.data || {};
+
+    const what = day
+      ? `Plan one day of eating for ${day}: exactly 4 recipes, one each for Breakfast, Lunch, Dinner and Snack ` +
+        '(put that word in "meal"), for an endurance athlete in the UK.\n' +
+        `Still to eat that day: protein ${stillToEat.protein || 0} g, carbs ${stillToEat.carb || 0} g, ` +
+        `fat ${stillToEat.fat || 0} g.${carbLevel ? ` Fuelin carb level: ${carbLevel}.` : ''} ` +
+        'Size the recipes so that one serving of each, added together, comes close to those numbers.\n'
+      : `Suggest ${count} different recipes (a mix of breakfast, lunch and dinner) for an endurance athlete in the UK.\n` +
+        `Still to eat over the next ${daysAhead} day(s): protein ${stillToEat.protein || 0} g, ` +
+        `carbs ${stillToEat.carb || 0} g, fat ${stillToEat.fat || 0} g. Size each serving so a day of meals fits that.\n`;
 
     const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
     const response = await client.messages.parse({
@@ -53,9 +65,7 @@ exports.suggestRecipes = onCall(
       messages: [{
         role: 'user',
         content:
-          `Suggest ${count} different recipes (a mix of breakfast, lunch and dinner) for an endurance athlete in the UK.\n` +
-          `Still to eat over the next ${daysAhead} day(s): protein ${stillToEat.protein || 0} g, ` +
-          `carbs ${stillToEat.carb || 0} g, fat ${stillToEat.fat || 0} g. Size each serving so a day of meals fits that.\n` +
+          what +
           `Diet: ${dietaryPreference}.\n` +
           `Try to use these foods: ${include.join(', ') || 'no preference'}.\n` +
           `Never use these foods or anything made from them: ${exclude.join(', ') || 'none'}.\n` +

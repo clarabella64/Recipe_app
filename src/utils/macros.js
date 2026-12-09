@@ -33,3 +33,18 @@ export function summariseWeek(summary, today = todayISO()) {
 
   return { days, eaten, goal, stillToEat, daysAhead: ahead.length };
 }
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// What's still to eat on one day: that day's Fuelin goals minus anything already logged on it.
+export function dayLeft(d) {
+  const left = (key) => Math.max(0, (Number(d[key + 'Goal']) || 0) - (Number(d[key]) || 0));
+  return { protein: left('protein'), carb: left('carb'), fat: left('fat') };
+}
+
+// "2026-12-14" becomes "Monday 14 Dec".
+export function dayLabel(iso) {
+  const d = new Date(iso + 'T12:00:00');
+  return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
