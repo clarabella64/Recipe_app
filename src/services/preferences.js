@@ -3,10 +3,13 @@ import { callTool } from './fuelin';
 
 const KEY = 'food_prefs';
 
-// Saved on the phone: { include: ['salmon', ...], exclude: ['mushrooms', ...] }
+// What a new phone starts with. Lists saved before dinner styles and spice existed get these too.
+export const DEFAULT_PREFS = { include: [], exclude: [], cuisines: [], spice: 'mild' };
+
+// Saved on the phone: { include: ['salmon', ...], exclude: ['mushrooms', ...], cuisines: ['Mexican', ...], spice: 'mild' }
 export async function loadPrefs() {
   const raw = await AsyncStorage.getItem(KEY);
-  return raw ? JSON.parse(raw) : { include: [], exclude: [] };
+  return { ...DEFAULT_PREFS, ...(raw ? JSON.parse(raw) : {}) };
 }
 
 export async function savePrefs(prefs) {

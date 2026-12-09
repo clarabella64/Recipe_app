@@ -5,13 +5,20 @@ jest.mock('./fuelin', () => ({ callTool: jest.fn() }));
 import { callTool } from './fuelin';
 import { importFuelinAvoids, loadPrefs, savePrefs } from './preferences';
 
-test('starts with empty lists', async () => {
-  expect(await loadPrefs()).toEqual({ include: [], exclude: [] });
+test('starts with empty lists, any dinner style and mild spice', async () => {
+  expect(await loadPrefs()).toEqual({ include: [], exclude: [], cuisines: [], spice: 'mild' });
 });
 
-test('saves and loads the food lists', async () => {
-  await savePrefs({ include: ['chicken'], exclude: ['mushrooms'] });
-  expect(await loadPrefs()).toEqual({ include: ['chicken'], exclude: ['mushrooms'] });
+test('saves and loads the food lists, dinner styles and spice', async () => {
+  await savePrefs({ include: ['chicken'], exclude: ['mushrooms'], cuisines: ['Mexican', 'Indian'], spice: 'hot' });
+  expect(await loadPrefs()).toEqual({
+    include: ['chicken'], exclude: ['mushrooms'], cuisines: ['Mexican', 'Indian'], spice: 'hot',
+  });
+});
+
+test('lists saved before dinner styles existed still load, with the new settings added', async () => {
+  await savePrefs({ include: ['salmon'], exclude: [] });
+  expect(await loadPrefs()).toEqual({ include: ['salmon'], exclude: [], cuisines: [], spice: 'mild' });
 });
 
 test('adds Fuelin avoids and intolerances without duplicates', async () => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { loadPrefs, savePrefs, importFuelinAvoids } from '../services/preferences';
+import { DEFAULT_PREFS, loadPrefs, savePrefs, importFuelinAvoids } from '../services/preferences';
 import { colors, radius, spacing, type } from '../theme';
 import { AppButton, Card } from '../components/ui';
 
@@ -44,14 +44,39 @@ function FoodList({ title, hint, foods, onAdd, onRemove, chipBg, chipFg }) {
   );
 }
 
+// Dinner styles Claire can pick. Add or remove any here.
+const CUISINES = [
+  { name: 'Mexican', emoji: '🌮' },
+  { name: 'Asian', emoji: '🥢' },
+  { name: 'Indian', emoji: '🍛' },
+  { name: 'Chinese', emoji: '🥡' },
+  { name: 'Thai', emoji: '🍜' },
+  { name: 'Japanese', emoji: '🍣' },
+  { name: 'Italian', emoji: '🍝' },
+  { name: 'Mediterranean', emoji: '🫒' },
+  { name: 'Middle Eastern', emoji: '🧆' },
+  { name: 'British', emoji: '🥧' },
+];
+
+const SPICE = [
+  { id: 'none', label: 'No heat', icon: '🚫' },
+  { id: 'mild', label: 'Mild', icon: '🌶️' },
+  { id: 'medium', label: 'Medium', icon: '🌶️🌶️' },
+  { id: 'hot', label: 'Hot', icon: '🌶️🌶️🌶️' },
+];
+
 export default function FoodsScreen() {
-  const [prefs, setPrefs] = useState({ include: [], exclude: [] });
+  const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { loadPrefs().then(setPrefs); }, []);
 
   const update = (next) => { setPrefs(next); savePrefs(next); };
+  const toggleCuisine = (name) => update({
+    ...prefs,
+    cuisines: prefs.cuisines.includes(name) ? prefs.cuisines.filter((c) => c !== name) : [...prefs.cuisines, name],
+  });
 
   async function importAvoids() {
     try {
@@ -83,6 +108,37 @@ export default function FoodsScreen() {
       <AppButton variant="outline" title={busy ? 'Loading from Fuelin…' : 'Add my avoid list from Fuelin'} busy={busy} onPress={importAvoids} />
       {!!status && <Text style={status.startsWith('Error') ? styles.error : styles.status}>{status}</Text>}
       <Text style={styles.hint}>Tap a food to remove it.</Text>
+
+      <Card>
+        <Text style={styles.cardTitle}>🍽️  Dinner styles</Text>
+        <Text style={styles.cardHint}>Pick the styles you fancy for dinner. Pick none for any style.</Text>
+        <View style={styles.chips}>
+          {CUISINES.map((c) => {
+            const on = prefs.cuisines.includes(c.name);
+            return (
+              <Pressable key={c.name} style={[styles.option, on && styles.optionOn]} onPress={() => toggleCuisine(c.name)}>
+                <Text style={[styles.optionText, on && styles.optionTextOn]}>{c.emoji}  {c.name}{on ? '  ✓' : ''}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      <Card>
+        <Text style={styles.cardTitle}>🌶️  How spicy?</Text>
+        <Text style={styles.cardHint}>For every recipe, not just dinner.</Text>
+        <View style={styles.spiceRow}>
+          {SPICE.map((sp) => {
+            const on = prefs.spice === sp.id;
+            return (
+              <Pressable key={sp.id} style={[styles.spiceItem, on && styles.optionOn]} onPress={() => update({ ...prefs, spice: sp.id })}>
+                <Text style={styles.spiceIcon}>{sp.icon}</Text>
+                <Text style={[styles.optionText, on && styles.optionTextOn]}>{sp.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
     </ScrollView>
   );
 }
@@ -118,4 +174,26 @@ const styles = StyleSheet.create({
   status: { color: colors.primaryDark, textAlign: 'center' },
   error: { color: colors.danger, textAlign: 'center' },
   hint: { ...type.small, textAlign: 'center' },
+  cardHint: { ...type.small, marginTop: -spacing.sm, marginBottom: spacing.xs },
+  option: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  optionOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  optionText: { fontSize: 15, fontWeight: '600', color: colors.text },
+  optionTextOn: { color: colors.primaryDark },
+  spiceRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  spiceItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  spiceIcon: { fontSize: 14 },
 });
