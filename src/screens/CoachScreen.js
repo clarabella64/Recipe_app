@@ -1,8 +1,10 @@
 import React, { useRef, useState } from 'react';
 import {
-  Button, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View, StyleSheet,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { askCoach } from '../services/coach';
+import { colors, radius, spacing, type } from '../theme';
+import { AppButton, Card } from '../components/ui';
 
 const STARTERS = [
   'How am I doing on my macros this week?',
@@ -39,53 +41,131 @@ export default function CoachScreen() {
     }
   }
 
+  const canSend = !busy && !!text.trim();
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
       <ScrollView
         style={styles.page}
+        contentContainerStyle={styles.content}
         ref={scroller}
+        keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => scroller.current && scroller.current.scrollToEnd({ animated: true })}
       >
         {chat.length === 0 && (
-          <View>
-            <Text style={styles.intro}>Ask your coach about your Fuelin plan. Try:</Text>
+          <Card style={styles.center}>
+            <Text style={styles.bigEmoji}>💬</Text>
+            <Text style={styles.cardTitle}>Your nutrition coach</Text>
+            <Text style={[styles.centerText, { marginBottom: spacing.lg }]}>
+              Ask anything about your Fuelin plan. Try one of these:
+            </Text>
             {STARTERS.map((s) => (
-              <Text key={s} style={styles.starter} onPress={() => send(s)}>{s}</Text>
+              <Pressable key={s} style={styles.starter} onPress={() => send(s)}>
+                <Text style={styles.starterText}>{s}</Text>
+              </Pressable>
             ))}
-          </View>
+          </Card>
         )}
+
         {chat.map((m, n) => (
           <View key={n} style={[styles.bubble, m.role === 'user' ? styles.me : m.role === 'error' ? styles.error : styles.coach]}>
-            <Text>{m.text}</Text>
+            <Text style={[styles.bubbleText, m.role === 'user' && styles.meText, m.role === 'error' && styles.errorText]}>{m.text}</Text>
           </View>
         ))}
-        {busy && <Text style={styles.status}>Coach is reading your plan. This can take a minute…</Text>}
-        <View style={{ height: 20 }} />
+
+        {busy && (
+          <View style={[styles.bubble, styles.coach, styles.thinking]}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={type.small}>Reading your plan. This can take a minute…</Text>
+          </View>
+        )}
+
+        {chat.length > 0 && !busy && (
+          <AppButton small variant="outline" title="Start a new chat" onPress={() => setChat([])} style={styles.newChat} />
+        )}
       </ScrollView>
-      <View style={styles.inputRow}>
+
+      <View style={styles.inputBar}>
         <TextInput
           style={styles.input}
           value={text}
           onChangeText={setText}
           placeholder="Ask about your plan…"
+          placeholderTextColor={colors.muted}
           multiline
         />
-        <Button title="Send" onPress={() => send()} disabled={busy || !text.trim()} />
+        <Pressable
+          onPress={() => send()}
+          disabled={!canSend}
+          style={[styles.send, !canSend && { opacity: 0.4 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Send"
+        >
+          <Text style={styles.sendText}>↑</Text>
+        </Pressable>
       </View>
-      {chat.length > 0 && !busy && <Button title="New chat" onPress={() => setChat([])} />}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: 16 },
-  intro: { fontSize: 16, marginBottom: 12 },
-  starter: { color: '#2e7d32', fontSize: 16, paddingVertical: 8 },
-  bubble: { padding: 12, borderRadius: 12, marginBottom: 10, maxWidth: '90%' },
-  me: { backgroundColor: '#e8f5e9', alignSelf: 'flex-end' },
-  coach: { backgroundColor: '#f2f2f2', alignSelf: 'flex-start' },
-  error: { backgroundColor: '#fdecea', alignSelf: 'flex-start' },
-  status: { color: '#666', fontStyle: 'italic', marginTop: 4 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', padding: 8, borderTopWidth: 1, borderColor: '#ddd' },
-  input: { flex: 1, borderWidth: 1, borderColor: '#ccc', borderRadius: 8, padding: 8, marginRight: 8, maxHeight: 120 },
+  page: { flex: 1 },
+  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
+  center: { alignItems: 'center', paddingVertical: spacing.xl },
+  bigEmoji: { fontSize: 40, marginBottom: spacing.sm },
+  cardTitle: { ...type.heading, marginBottom: spacing.xs },
+  centerText: { ...type.small, fontSize: 15, textAlign: 'center', lineHeight: 21 },
+  starter: {
+    alignSelf: 'stretch',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  starterText: { color: colors.primaryDark, fontSize: 15, fontWeight: '600' },
+  bubble: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: 18, maxWidth: '88%' },
+  bubbleText: { ...type.body, fontSize: 15, lineHeight: 22 },
+  me: { backgroundColor: colors.primary, alignSelf: 'flex-end', borderBottomRightRadius: 4 },
+  meText: { color: '#FFFFFF' },
+  coach: {
+    backgroundColor: colors.card,
+    alignSelf: 'flex-start',
+    borderBottomLeftRadius: 4,
+    boxShadow: '0px 2px 10px rgba(31, 42, 36, 0.07)',
+  },
+  error: { backgroundColor: colors.dangerSoft, alignSelf: 'flex-start', borderBottomLeftRadius: 4 },
+  errorText: { color: colors.danger },
+  thinking: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  newChat: { alignSelf: 'center', marginTop: spacing.sm },
+  inputBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.card,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 22,
+    paddingHorizontal: spacing.lg,
+    paddingTop: 11,
+    paddingBottom: 11,
+    fontSize: 16,
+    color: colors.text,
+  },
+  send: {
+    width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  sendText: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
 });
