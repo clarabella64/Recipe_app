@@ -79,7 +79,7 @@ export default function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: 16, gap: 8, backgroundColor: '#fff' },
+  page: { flex: 1, padding: 16, gap: 8 },
   title: { fontSize: 28, fontWeight: 'bold' },
   status: { color: '#666', marginVertical: 8 },
   heading: { fontSize: 18, fontWeight: 'bold', marginTop: 20, marginBottom: 8 },

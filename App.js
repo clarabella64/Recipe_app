@@ -1,25 +1,50 @@
 import React from 'react';
 import { Text } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import WeekScreen from './src/screens/WeekScreen';
 import FoodsScreen from './src/screens/FoodsScreen';
 import RecipesScreen from './src/screens/RecipesScreen';
 import ShoppingScreen from './src/screens/ShoppingScreen';
 import CoachScreen from './src/screens/CoachScreen';
+import { colors } from './src/theme';
 
 const Tab = createBottomTabNavigator();
 
+// The page background and colours every screen gets.
+const navTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: colors.primary,
+    background: colors.bg,
+    card: colors.card,
+    text: colors.text,
+    border: colors.border,
+  },
+};
+
 // Emoji tab icons, same idea as Championes.
 const icon = (emoji) => {
-  const TabIcon = ({ focused }) => <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{emoji}</Text>;
+  const TabIcon = ({ focused }) => <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.45 }}>{emoji}</Text>;
   return TabIcon;
 };
 
 export default function App() {
   return (
-    <NavigationContainer>
-      <Tab.Navigator screenOptions={{ tabBarActiveTintColor: '#2e7d32' }}>
+    <NavigationContainer theme={navTheme}>
+      <Tab.Navigator
+        screenOptions={{
+          tabBarActiveTintColor: colors.primary,
+          tabBarInactiveTintColor: colors.muted,
+          tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
+          tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+          headerStyle: { backgroundColor: colors.bg },
+          headerShadowVisible: false,
+          headerTitleAlign: 'left',
+          headerTitleStyle: { fontSize: 26, fontWeight: '700', color: colors.text },
+        }}
+      >
         <Tab.Screen name="This week" component={WeekScreen} options={{ tabBarIcon: icon('📊') }} />
         <Tab.Screen name="My foods" component={FoodsScreen} options={{ tabBarIcon: icon('🥦') }} />
         <Tab.Screen name="Recipes" component={RecipesScreen} options={{ tabBarIcon: icon('🍳') }} />

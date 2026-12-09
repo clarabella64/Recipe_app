@@ -57,7 +57,7 @@ export default function FoodsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: 16, backgroundColor: '#fff' },
+  page: { flex: 1, padding: 16 },
   section: { marginBottom: 24 },
   heading: { fontSize: 18, fontWeight: 'bold', marginBottom: 8 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

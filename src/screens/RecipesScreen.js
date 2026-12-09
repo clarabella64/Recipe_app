@@ -79,7 +79,7 @@ export default function RecipesScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: 16, backgroundColor: '#fff' },
+  page: { flex: 1, padding: 16 },
   status: { color: '#666', marginVertical: 12 },
   card: { borderWidth: 1, borderColor: '#e0e0e0', borderRadius: 12, padding: 12, marginTop: 12 },
   name: { fontSize: 17, fontWeight: 'bold' },
