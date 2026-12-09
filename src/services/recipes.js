@@ -5,8 +5,11 @@ import { app, auth } from './firebase';
 // The recipe function runs in London (europe-west2) and can take up to a minute or two.
 const suggest = httpsCallable(getFunctions(app, 'europe-west2'), 'suggestRecipes', { timeout: 300000 });
 
-export async function getRecipes({ stillToEat, daysAhead, include, exclude, dietaryPreference }) {
+// With a day, the function plans that one day (breakfast, lunch, dinner and snack).
+export async function getRecipes({ stillToEat, daysAhead, include, exclude, dietaryPreference, day, carbLevel }) {
   if (!auth.currentUser) await signInAnonymously(auth);
-  const { data } = await suggest({ stillToEat, daysAhead, include, exclude, dietaryPreference, count: 5 });
+  const { data } = await suggest({
+    stillToEat, daysAhead, include, exclude, dietaryPreference, day, carbLevel, count: day ? 4 : 5,
+  });
   return data.recipes;
 }

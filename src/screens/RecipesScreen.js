@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getWeeklyMacros } from '../services/macros';
 import { loadPrefs } from '../services/preferences';
 import { getRecipes } from '../services/recipes';
 import { addToPlan } from '../services/plan';
-import { colors, spacing, type } from '../theme';
+import { dayLabel, dayLeft, kcal, todayISO } from '../utils/macros';
+import { colors, radius, spacing, type } from '../theme';
 import { AppButton, Card, MacroPills, Stepper, Tag } from '../components/ui';
 
-function RecipeCard({ recipe }) {
+const SAVED = 'recipes_by_day'; // { '2026-12-14': [recipes], ... } kept on the phone
+
+function RecipeCard({ recipe, day }) {
   const [open, setOpen] = useState(false);
   const [servings, setServings] = useState(recipe.servings);
   const [added, setAdded] = useState(false); // false, or the servings that were added
@@ -15,7 +19,7 @@ function RecipeCard({ recipe }) {
   const upToDate = added === servings;
 
   async function add() {
-    await addToPlan(recipe, servings);
+    await addToPlan(recipe, servings, day);
     setAdded(servings);
   }
 
@@ -60,31 +64,96 @@ function RecipeCard({ recipe }) {
           onPress={upToDate ? undefined : add}
         />
       </View>
-      {upToDate && <Text style={styles.addedNote}>Added. The ingredients are on your Shopping list.</Text>}
+      {upToDate && (
+        <Text style={styles.addedNote}>Added to {dayLabel(day)}. The ingredients are on your Shopping list.</Text>
+      )}
     </Card>
   );
 }
 
+// The day dropdown: shows the chosen day, and opens a list of the week's days when tapped.
+function DayPicker({ days, date, onPick }) {
+  const [open, setOpen] = useState(false);
+  const today = todayISO();
+  return (
+    <>
+      <Pressable style={styles.picker} onPress={() => setOpen(true)} accessibilityRole="button">
+        <View style={{ flex: 1 }}>
+          <Text style={type.small}>Recipes for</Text>
+          <Text style={styles.pickerDay}>{dayLabel(date)}{date === today ? ' (today)' : ''}</Text>
+        </View>
+        <Text style={styles.chevron}>▾</Text>
+      </Pressable>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <Text style={[type.heading, { marginBottom: spacing.sm }]}>Choose a day</Text>
+            {days.map((d) => (
+              <Pressable
+                key={d.date}
+                style={[styles.option, d.date === date && styles.optionOn]}
+                onPress={() => { onPick(d.date); setOpen(false); }}
+              >
+                <Text style={[styles.optionText, d.date < today && styles.past]}>
+                  {dayLabel(d.date)}{d.date === today ? '  · today' : ''}
+                </Text>
+                {!!d.carbLevel && <Text style={type.small}>{d.carbLevel}</Text>}
+              </Pressable>
+            ))}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 export default function RecipesScreen() {
-  const [recipes, setRecipes] = useState([]);
+  const [week, setWeek] = useState(null);
+  const [date, setDate] = useState(todayISO());
+  const [byDay, setByDay] = useState({});
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(SAVED).then((raw) => raw && setByDay(JSON.parse(raw)));
+    getWeeklyMacros()
+      .then((w) => {
+        setWeek(w);
+        // If today isn't in Fuelin's week, start on the first day.
+        if (w.days.length && !w.days.some((d) => d.date === todayISO())) setDate(w.days[0].date);
+      })
+      .catch(() => setStatus('Sign in to Fuelin on the This week tab first, then come back here.'));
+  }, []);
+
+  const days = week ? week.days : [];
+  const selected = days.find((d) => d.date === date);
+  const left = selected ? dayLeft(selected) : null;
+  const recipes = byDay[date] || [];
 
   async function suggest() {
     try {
       setBusy(true);
-      setStatus('Reading your week and foods…');
-      const week = await getWeeklyMacros();
+      setStatus('');
+      // Read Fuelin again so anything logged since opening the app counts.
+      const fresh = await getWeeklyMacros();
+      setWeek(fresh);
+      const d = fresh.days.find((x) => x.date === date) || selected;
       const prefs = await loadPrefs();
-      setStatus('Asking Claude for recipes. This can take a minute…');
-      setRecipes(await getRecipes({
-        stillToEat: week.stillToEat,
-        daysAhead: week.daysAhead,
+      const found = await getRecipes({
+        day: dayLabel(d.date),
+        carbLevel: d.carbLevel,
+        stillToEat: dayLeft(d),
         include: prefs.include,
         exclude: prefs.exclude,
         dietaryPreference: prefs.dietaryPreference,
-      }));
-      setStatus('');
+      });
+      // Keep only this week's days, so old weeks don't pile up on the phone.
+      const keep = {};
+      for (const x of fresh.days) if (byDay[x.date]) keep[x.date] = byDay[x.date];
+      const next = { ...keep, [date]: found };
+      setByDay(next);
+      AsyncStorage.setItem(SAVED, JSON.stringify(next));
     } catch (e) {
       setStatus('Error: ' + e.message);
     } finally {
@@ -96,20 +165,39 @@ export default function RecipesScreen() {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <AppButton title={busy ? 'Finding recipes…' : '✨  Suggest recipes'} onPress={suggest} busy={busy} />
+      {days.length > 0 && <DayPicker days={days} date={date} onPick={setDate} />}
+
+      {left && (
+        <Card>
+          <View style={styles.metaRow}>
+            <Text style={styles.leftTitle}>Still to eat that day</Text>
+            {!!selected.carbLevel && <Tag label={selected.carbLevel} />}
+          </View>
+          <MacroPills calories={kcal(left)} protein={left.protein} carbs={left.carb} fat={left.fat} />
+        </Card>
+      )}
+
+      {!!selected && (
+        <AppButton
+          title={busy ? 'Finding recipes…' : recipes.length ? '↻  New ideas for this day' : '✨  Suggest recipes for this day'}
+          onPress={suggest}
+          busy={busy}
+        />
+      )}
+      {busy && <Text style={styles.status}>Asking Claude for a breakfast, lunch, dinner and snack. This can take a minute…</Text>}
       {!!status && <Text style={isError ? styles.error : styles.status}>{status}</Text>}
 
-      {recipes.length === 0 && !busy && !status && (
+      {!!selected && recipes.length === 0 && !busy && (
         <Card style={styles.empty}>
           <Text style={styles.emptyEmoji}>🍳</Text>
-          <Text style={styles.emptyTitle}>No recipes yet</Text>
+          <Text style={styles.emptyTitle}>No recipes for this day yet</Text>
           <Text style={styles.emptyText}>
-            Tap Suggest recipes to get meals that fit the macros you still need this week, using your foods to include and avoid.
+            Tap the button above to get a breakfast, lunch, dinner and snack that fit this day, using your foods to include and avoid.
           </Text>
         </Card>
       )}
 
-      {recipes.map((r) => <RecipeCard key={r.name} recipe={r} />)}
+      {recipes.map((r) => <RecipeCard key={date + r.name} recipe={r} day={date} />)}
     </ScrollView>
   );
 }
@@ -119,6 +207,32 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 40 },
   status: { ...type.small, textAlign: 'center' },
   error: { color: colors.danger, textAlign: 'center' },
+  picker: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  pickerDay: { ...type.heading, marginTop: 2 },
+  chevron: { fontSize: 20, color: colors.primary },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: spacing.xl },
+  sheet: { backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.lg },
+  option: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+  },
+  optionOn: { backgroundColor: colors.primarySoft },
+  optionText: { ...type.body, fontWeight: '600' },
+  past: { color: colors.muted, fontWeight: '400' },
+  leftTitle: { ...type.body, fontWeight: '700' },
   empty: { alignItems: 'center', paddingVertical: spacing.xl },
   emptyEmoji: { fontSize: 40, marginBottom: spacing.sm },
   emptyTitle: { ...type.heading, marginBottom: spacing.xs },

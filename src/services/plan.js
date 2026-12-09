@@ -12,9 +12,11 @@ export async function savePlan(plan) {
   await AsyncStorage.setItem(KEY, JSON.stringify(plan));
 }
 
-export async function addToPlan(recipe, servings) {
+// day is the date the recipe is for, e.g. "2026-12-14" ('' for recipes added before days existed).
+export async function addToPlan(recipe, servings, day = '') {
   const plan = await loadPlan();
-  const next = [...plan.filter((p) => p.recipe.name !== recipe.name), { recipe, servings }];
+  const same = (p) => p.recipe.name === recipe.name && (p.day || '') === day;
+  const next = [...plan.filter((p) => !same(p)), { recipe, servings, day }];
   await savePlan(next);
   return next;
 }

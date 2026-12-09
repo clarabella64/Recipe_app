@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadPlan, savePlan } from '../services/plan';
 import { buildShoppingList } from '../utils/shoppingList';
+import { dayLabel } from '../utils/macros';
 
 const TICKS = 'shopping_ticks';
 
@@ -18,7 +19,13 @@ export default function ShoppingScreen() {
   }, []));
 
   const saveTicks = (next) => { setTicks(next); AsyncStorage.setItem(TICKS, JSON.stringify(next)); };
-  const removeRecipe = (name) => { const next = plan.filter((p) => p.recipe.name !== name); setPlan(next); savePlan(next); };
+  const removeRecipe = (name, day) => {
+    const next = plan.filter((p) => !(p.recipe.name === name && (p.day || '') === (day || '')));
+    setPlan(next);
+    savePlan(next);
+  };
+  // Show the plan in day order.
+  const sortedPlan = [...plan].sort((a, b) => (a.day || '').localeCompare(b.day || ''));
 
   const list = buildShoppingList(plan);
   const aisles = Object.keys(list).sort();
@@ -27,10 +34,13 @@ export default function ShoppingScreen() {
     <ScrollView style={styles.page}>
       <Text style={styles.heading}>This week's plan</Text>
       {plan.length === 0 && <Text style={styles.empty}>No recipes yet. Add some from the Recipes tab.</Text>}
-      {plan.map(({ recipe, servings }) => (
-        <View key={recipe.name} style={styles.planRow}>
-          <Text style={{ flex: 1 }}>{recipe.name} · {servings} servings</Text>
-          <TouchableOpacity onPress={() => removeRecipe(recipe.name)}><Text style={styles.remove}>Remove</Text></TouchableOpacity>
+      {sortedPlan.map(({ recipe, servings, day }) => (
+        <View key={(day || '') + recipe.name} style={styles.planRow}>
+          <Text style={{ flex: 1 }}>
+            {day ? <Text style={{ fontWeight: 'bold' }}>{dayLabel(day)} · </Text> : null}
+            {recipe.name} · {servings} {servings === 1 ? 'serving' : 'servings'}
+          </Text>
+          <TouchableOpacity onPress={() => removeRecipe(recipe.name, day)}><Text style={styles.remove}>Remove</Text></TouchableOpacity>
         </View>
       ))}
 
