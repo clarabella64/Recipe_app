@@ -100,9 +100,10 @@ export default function WeekScreen() {
               <View style={styles.dayTop}>
                 <Text style={styles.dayName}>{dayLabel(d.date)}</Text>
                 {d.date === today && <Tag label="Today" />}
-                <View style={{ flex: 1 }} />
-                {!!d.carbLevel && <Text style={type.small}>{d.carbLevel}</Text>}
               </View>
+              {!!d.carbLevel && (
+                <Text style={styles.carbLevel}>{d.carbLevel.charAt(0).toUpperCase() + d.carbLevel.slice(1)}</Text>
+              )}
               <View style={styles.miniRow}>
                 <MiniBar letter="P" value={d.protein} goal={d.proteinGoal} colour={macro.protein.bar} />
                 <MiniBar letter="C" value={d.carb} goal={d.carbGoal} colour={macro.carbs.bar} />
@@ -139,7 +140,8 @@ const styles = StyleSheet.create({
   barLabel: { ...type.body, fontWeight: '600' },
   barTrack: { height: 10, borderRadius: radius.pill, backgroundColor: colors.bg, flexDirection: 'row', overflow: 'hidden' },
   todayCard: { borderWidth: 2, borderColor: colors.primary },
-  dayTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  dayTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  carbLevel: { ...type.small, marginTop: 2, marginBottom: spacing.md },
   dayName: { ...type.body, fontWeight: '700' },
   miniRow: { flexDirection: 'row', gap: spacing.md },
   miniText: { ...type.small, fontSize: 12, marginBottom: 4 },

@@ -38,7 +38,8 @@ export default function App() {
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.muted,
           tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
-          tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+          tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+          tabBarAllowFontScaling: false, // keeps "This week" from being cut off when the phone's text size is large
           headerStyle: { backgroundColor: colors.bg },
           headerShadowVisible: false,
           headerTitleAlign: 'left',
