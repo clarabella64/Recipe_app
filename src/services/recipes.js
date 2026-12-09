@@ -6,10 +6,13 @@ import { app, auth } from './firebase';
 const suggest = httpsCallable(getFunctions(app, 'europe-west2'), 'suggestRecipes', { timeout: 300000 });
 
 // With a day, the function plans that one day (breakfast, lunch, dinner and snack).
-export async function getRecipes({ stillToEat, daysAhead, include, exclude, dietaryPreference, day, carbLevel }) {
+export async function getRecipes({
+  stillToEat, daysAhead, include, exclude, dietaryPreference, day, carbLevel, cuisines, spice, dinnerOptions = 1,
+}) {
   if (!auth.currentUser) await signInAnonymously(auth);
   const { data } = await suggest({
-    stillToEat, daysAhead, include, exclude, dietaryPreference, day, carbLevel, count: day ? 4 : 5,
+    stillToEat, daysAhead, include, exclude, dietaryPreference, day, carbLevel, cuisines, spice, dinnerOptions,
+    count: day ? 3 + dinnerOptions : 5,
   });
   return data.recipes;
 }

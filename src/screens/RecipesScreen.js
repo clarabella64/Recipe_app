@@ -10,6 +10,8 @@ import { colors, radius, spacing, type } from '../theme';
 import { AppButton, Card, MacroPills, Stepper, Tag } from '../components/ui';
 
 const SAVED = 'recipes_by_day'; // { '2026-12-14': [recipes], ... } kept on the phone
+const DINNER_CHOICES = 3; // how many dinners to choose between each day
+const MEAL_ORDER = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
 
 function RecipeCard({ recipe, day }) {
   const [open, setOpen] = useState(false);
@@ -28,6 +30,7 @@ function RecipeCard({ recipe, day }) {
       <Pressable onPress={() => setOpen(!open)}>
         <View style={styles.metaRow}>
           <Tag label={recipe.meal} />
+          {!!recipe.cuisine && <Tag label={recipe.cuisine} bg={colors.bg} fg={colors.muted} />}
           <Text style={type.small}>⏱ {recipe.minutes} min · serves {recipe.servings}</Text>
         </View>
         <Text style={styles.name}>{recipe.name}</Text>
@@ -129,7 +132,8 @@ export default function RecipesScreen() {
   const days = week ? week.days : [];
   const selected = days.find((d) => d.date === date);
   const left = selected ? dayLeft(selected) : null;
-  const recipes = byDay[date] || [];
+  const recipes = [...(byDay[date] || [])].sort((a, b) => (MEAL_ORDER[a.meal] ?? 9) - (MEAL_ORDER[b.meal] ?? 9));
+  const dinnerCount = recipes.filter((r) => r.meal === 'Dinner').length;
 
   async function suggest() {
     try {
@@ -147,6 +151,9 @@ export default function RecipesScreen() {
         include: prefs.include,
         exclude: prefs.exclude,
         dietaryPreference: prefs.dietaryPreference,
+        cuisines: prefs.cuisines,
+        spice: prefs.spice,
+        dinnerOptions: DINNER_CHOICES,
       });
       // Keep only this week's days, so old weeks don't pile up on the phone.
       const keep = {};
@@ -184,7 +191,7 @@ export default function RecipesScreen() {
           busy={busy}
         />
       )}
-      {busy && <Text style={styles.status}>Asking Claude for a breakfast, lunch, dinner and snack. This can take a minute…</Text>}
+      {busy && <Text style={styles.status}>Asking Claude for a breakfast, lunch, snack and a choice of dinners. This can take a minute…</Text>}
       {!!status && <Text style={isError ? styles.error : styles.status}>{status}</Text>}
 
       {!!selected && recipes.length === 0 && !busy && (
@@ -192,12 +199,19 @@ export default function RecipesScreen() {
           <Text style={styles.emptyEmoji}>🍳</Text>
           <Text style={styles.emptyTitle}>No recipes for this day yet</Text>
           <Text style={styles.emptyText}>
-            Tap the button above to get a breakfast, lunch, dinner and snack that fit this day, using your foods to include and avoid.
+            Tap the button above to get a breakfast, lunch, snack and a choice of dinners that fit this day, using your foods, dinner styles and spice level from My foods.
           </Text>
         </Card>
       )}
 
-      {recipes.map((r) => <RecipeCard key={date + r.name} recipe={r} day={date} />)}
+      {recipes.map((r, n) => (
+        <React.Fragment key={date + r.name}>
+          {r.meal === 'Dinner' && dinnerCount > 1 && (n === 0 || recipes[n - 1].meal !== 'Dinner') && (
+            <Text style={styles.groupTitle}>🍽️  Dinner: choose one of {dinnerCount}</Text>
+          )}
+          <RecipeCard recipe={r} day={date} />
+        </React.Fragment>
+      ))}
     </ScrollView>
   );
 }
@@ -237,7 +251,8 @@ const styles = StyleSheet.create({
   emptyEmoji: { fontSize: 40, marginBottom: spacing.sm },
   emptyTitle: { ...type.heading, marginBottom: spacing.xs },
   emptyText: { ...type.small, fontSize: 15, textAlign: 'center', lineHeight: 21 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  groupTitle: { ...type.heading, marginTop: spacing.sm },
   name: { ...type.heading, fontSize: 19, marginBottom: spacing.sm },
   perServing: { ...type.small, marginBottom: spacing.xs },
   link: { color: colors.primary, fontWeight: '600', marginTop: spacing.md },

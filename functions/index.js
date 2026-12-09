@@ -19,6 +19,7 @@ const Ingredient = z.object({
 const Recipe = z.object({
   name: z.string(),
   meal: z.string(),
+  cuisine: z.string(),
   servings: z.number(),
   minutes: z.number(),
   ingredients: z.array(Ingredient),
@@ -45,14 +46,34 @@ exports.suggestRecipes = onCall(
       count = 5,
       day = '', // e.g. "Monday 14 Dec". When set, plan that one day.
       carbLevel = '', // Fuelin's carb level for that day, e.g. "Low carb"
+      cuisines = [], // dinner styles, e.g. ['Mexican', 'Indian']. Empty means any style.
+      spice = 'mild', // 'none' | 'mild' | 'medium' | 'hot'
+      dinnerOptions = 1, // how many dinners to choose between
     } = request.data || {};
 
+    const dinners = Math.max(1, Math.min(4, Number(dinnerOptions) || 1));
+    const SPICE = {
+      none: 'no chilli heat at all',
+      mild: 'mild (a little warmth at most)',
+      medium: 'medium spicy',
+      hot: 'hot and spicy',
+    };
+    const extras =
+      `Spice level for every recipe: ${SPICE[spice] || SPICE.mild}.\n` +
+      (cuisines.length
+        ? `Dinner styles to use: ${cuisines.join(', ')}. Make each Dinner a different one of these styles where possible.\n`
+        : 'Any dinner style is fine.\n') +
+      'Put the cuisine style of each recipe (for example Mexican, Italian or British) in "cuisine".\n';
+
     const what = day
-      ? `Plan one day of eating for ${day}: exactly 4 recipes, one each for Breakfast, Lunch, Dinner and Snack ` +
-        '(put that word in "meal"), for an endurance athlete in the UK.\n' +
+      ? `Plan one day of eating for ${day}: exactly ${3 + dinners} recipes: one Breakfast, one Lunch, one Snack and ` +
+        (dinners > 1 ? `${dinners} different Dinner options to choose between` : 'one Dinner') +
+        ' (put that word in "meal"), for an endurance athlete in the UK.\n' +
         `Still to eat that day: protein ${stillToEat.protein || 0} g, carbs ${stillToEat.carb || 0} g, ` +
         `fat ${stillToEat.fat || 0} g.${carbLevel ? ` Fuelin carb level: ${carbLevel}.` : ''} ` +
-        'Size the recipes so that one serving of each, added together, comes close to those numbers.\n'
+        (dinners > 1
+          ? 'Only one Dinner will be eaten, so size them so that Breakfast + Lunch + Snack + any one Dinner comes close to those numbers.\n'
+          : 'Size the recipes so that one serving of each, added together, comes close to those numbers.\n')
       : `Suggest ${count} different recipes (a mix of breakfast, lunch and dinner) for an endurance athlete in the UK.\n` +
         `Still to eat over the next ${daysAhead} day(s): protein ${stillToEat.protein || 0} g, ` +
         `carbs ${stillToEat.carb || 0} g, fat ${stillToEat.fat || 0} g. Size each serving so a day of meals fits that.\n`;
@@ -67,6 +88,7 @@ exports.suggestRecipes = onCall(
         content:
           what +
           `Diet: ${dietaryPreference}.\n` +
+          extras +
           `Try to use these foods: ${include.join(', ') || 'no preference'}.\n` +
           `Never use these foods or anything made from them: ${exclude.join(', ') || 'none'}.\n` +
           'Use metric quantities, realistic macros per serving, a UK supermarket aisle for each ingredient ' +
