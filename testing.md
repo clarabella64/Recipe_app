@@ -1,145 +1,140 @@
-# Testing Strategy and Test Inventory
+# Testing
 
-This document explains how testing works in Recipe App and lists every current unit test.
+How Recipe App is tested, how to run the tests, and what each suite protects.
 
-## Goals
+## At a glance
 
-- Protect core data logic from regressions.
-- Keep tests fast so they can run before every commit and push.
-- Test pure business logic in isolation from UI rendering.
-- Mock external dependencies (Fuelin API and phone storage) so tests are reliable.
+| Layer | Where | Runs in | Tests | What it proves |
+| --- | --- | --- | --- | --- |
+| **Unit** | `src/**/*.test.js`, next to the code | Expo test environment | 93 | Each piece of maths, each service and each shared UI piece does its job on its own. |
+| **Cloud Functions** | `functions/index.test.js` | Plain Node | 36 | `suggestRecipes` and `askCoach` build the right request for Claude, handle every kind of answer, and keep Fuelin read-only. |
+| **Functional** | `tests/functional/*.test.js` | Expo test environment | 58 | Each tab works end to end the way Claire uses it: tap, type, read what's on screen, and what's saved on the phone. |
+| **Regression pack** | all of the above + lint + coverage | | 187 | Nothing that used to work has broken. |
 
-## Test Stack
+Total: 19 suites, 187 tests, all passing. Line coverage is about 98%.
 
-- Jest for test runner and assertions.
-- jest-expo preset for Expo and React Native compatibility.
-- AsyncStorage mock for storage-related service tests.
+## How to run
 
-## Test Selection and Scope
+| Command | Runs |
+| --- | --- |
+| `npm test` | Every test (all three projects). |
+| `npm run test:unit` | Unit and Cloud Function tests. |
+| `npm run test:functional` | Functional (screen) tests. |
+| `npm run test:coverage` | Every test, plus a coverage report in `coverage/`. |
+| `npm run test:regression` | **The regression pack**: `expo lint`, then every test with coverage. Fails if lint has errors, any test fails, or coverage drops below the minimums. |
+| `npx jest path/to/file.test.js` | One file. Add `-t "part of a test name"` for one test. |
 
-Based on Jest configuration in this project:
+The Cloud Function tests need the function's packages: run `npm install --prefix functions` once.
 
-- Test files: any file matching pattern ending in .test.js.
-- Function backend folder is excluded from app unit tests.
-- Coverage collection targets:
-  - src/utils files
-  - src/services/preferences.js
-  - test files themselves are excluded from coverage metrics
+## When tests run automatically
 
-## Execution Strategy
+| When | What runs | Set up in |
+| --- | --- | --- |
+| Before every commit | `npm test` | [.githooks/pre-commit](.githooks/pre-commit) |
+| Before every push | `npm run test:regression` | [.githooks/pre-push](.githooks/pre-push) |
+| Every push and pull request on GitHub | `npm run test:regression`, coverage report kept as an artifact | [.github/workflows/tests.yml](.github/workflows/tests.yml) |
 
-### Local developer flow
+A failure stops the commit or push. The hooks are switched on by `npm run prepare`.
 
-- Run tests manually with npm test.
-- Optional coverage run with npm run test:coverage.
+## The regression pack
 
-### Git hook enforcement
+The regression pack is the whole automated suite run as one gate: **lint + unit + Cloud Function + functional tests, with coverage minimums**. Run it with `npm run test:regression` before any release, after any upgrade (for example a new Expo SDK), and whenever a step touches more than one screen.
 
-- Pre-commit hook runs tests in CI + silent mode.
-- Pre-push hook runs tests again in CI + silent mode.
-- If tests fail, commit or push is blocked.
+It includes three kinds of protection:
 
-This keeps broken code from reaching GitHub.
+1. **Behaviour tests** (unit, functional, Cloud Function): every feature in [prd.md](prd.md) has at least one test.
+2. **Named regression tests**: [tests/functional/regression.test.js](tests/functional/regression.test.js) has one test for each problem fixed in the past, named after the step that fixed it, so it can never quietly come back:
 
-### GitHub Actions enforcement
+   | Test | Protects the fix from |
+   | --- | --- |
+   | step 16: one serving says "serving", not "1 servings" | Step 16 |
+   | step 16: Update my week replaces rather than adds twice | Step 16 |
+   | step 18: recipes added before days existed still show and can be removed | Step 18 |
+   | step 23: food choices saved before dinner styles existed load with defaults | Step 23 |
+   | step 24: recipes saved before styles existed show without a style label | Step 24 |
+   | step 25: carb level on its own line with a capital on This week | Step 25 |
+   | step 27: today coloured against the whole day's target, "so far" | Step 27 |
+   | step 28: Choose a day list shows a Today label and the carb level on its own line | Step 28 |
+   | fix: when Fuelin fails to load, Refresh and Sign out are still there | This week could get stuck after an expired Fuelin sign-in |
 
-- Workflow file runs tests on every push and pull request.
-- Uses Ubuntu + Node 22.
-- Installs dependencies and runs npm test with CI flag.
+3. **Coverage minimums** in [jest.config.js](jest.config.js): statements 90%, branches 85%, functions 85%, lines 90%. New code without tests pulls coverage down and fails the pack.
 
-## Current Test Suites
+**Rule:** every bug fix adds a test to `regression.test.js` (or the matching unit file) that fails without the fix.
 
-Total: 3 suites, 15 tests.
+## How the tests are built
 
-### 1) Macro calculations
+- **Test runner:** Jest 30 with the `jest-expo` preset, set up as three projects in [jest.config.js](jest.config.js).
+- **Screens:** React Native Testing Library 14 (`await render(...)`, `await fireEvent.press(...)`, `findBy...` for things that appear later).
+- **Phone storage:** AsyncStorage's in-memory stand-in, switched on for every app test in [jest.setup.js](jest.setup.js) and cleared between tests.
+- **What's faked:** only the edges of the app, never the logic.
+  - Functional tests fake Fuelin calls, Fuelin sign-in, the recipe function and the coach. Everything else is real: maths, plan, preferences, UI pieces and storage.
+  - Unit tests of a service fake what that service talks to: `fetch`, SecureStore, the Expo auth modules, Firebase.
+  - Cloud Function tests fake the Anthropic client and call each function with `.run({ data, auth })`, so nothing is deployed and nothing is charged.
+- **Dates:** test data is built from today's date ([tests/functional/fixtures.js](tests/functional/fixtures.js)), so "today", past and future days always line up whenever the tests run.
+- **No network, no real timers:** tests are fast (about 5 seconds for everything) and not flaky.
 
-File: src/utils/macros.test.js
+## What each suite covers
 
-Purpose:
-- Validate weekly macro aggregation logic.
-- Validate still-to-eat calculations.
-- Validate calorie formula and local date formatting.
+### Unit: maths ([src/utils](src/utils))
 
-Tests:
-1. Adds up eaten totals and goal totals for the week.
-2. Still-to-eat counts only today and future days.
-3. Still-to-eat never goes below zero.
-4. Handles empty Fuelin summary safely.
-5. kcal uses 4/4/9 formula for protein/carbs/fat.
-6. todayISO returns local date in YYYY-MM-DD format.
+| File | Tests | Covers |
+| --- | --- | --- |
+| `macros.test.js` | 16 | `summariseWeek` totals and still-to-eat (today onwards, never below 0, empty or odd Fuelin data); `kcal` 4/4/9; `todayISO`; `dayLeft`; `dayLabel` (incl. month and year ends); `dayCalories` green / amber / red boundaries (10%, exactly 25%, just over), over and under, past / today / future, no target, nothing logged. |
+| `shoppingList.test.js` | 9 | Scaling by servings, merging the same item + unit (ignoring case and spaces), different units kept apart, aisle grouping and Other, rounding, stable tick keys, input left unchanged. |
 
-### 2) Shopping list merge logic
+### Unit: services ([src/services](src/services))
 
-File: src/utils/shoppingList.test.js
+| File | Tests | Covers |
+| --- | --- | --- |
+| `fuelinAuth.test.js` | 14 | Token read, fresh and stale (refresh keeps the old refresh token); sign-out; full sign-in with PKCE and state check; app registration reused or redone; registration failure; browser closed; Fuelin errors; state mismatch. |
+| `fuelin.test.js` | 10 | MCP handshake once; session id reused; JSON and event-stream replies; text joining; JSON-RPC and HTTP errors; 401 "sign-in expired" and reconnect; not signed in. |
+| `plan.test.js` | 7 | Empty plan; add; same recipe + day replaced; same recipe on two days kept; legacy items with no day. |
+| `recipes.test.js` | 7 | Region and timeout; anonymous sign-in only when needed; week mode (5 recipes) vs day mode (3 + dinners); returns the recipes. |
+| `preferences.test.js` | 5 | Defaults; save and load; old saved data gets the new defaults; Fuelin import without duplicates; Fuelin error. |
+| `coach.test.js` | 5 | Region and timeout; anonymous sign-in; Fuelin token required; payload; reply. |
+| `macros.test.js` | 3 | Reads `get_week_summary` and summarises it; errors with and without Fuelin's message. |
+| `firebase.test.js` | 3 | Right Firebase project; sign-in remembered on phones; browser sign-in on web. |
 
-Purpose:
-- Ensure shopping list generation is accurate when scaling servings.
-- Ensure ingredient normalization and grouping work correctly.
+### Unit: shared UI ([src/components/ui.test.js](src/components/ui.test.js), 14 tests)
 
-Tests:
-1. Merges same ingredient across recipes and scales quantities by servings.
-2. Treats Onion and spaced/lowercase onion as same ingredient.
-3. Keeps same ingredient separate when units differ.
-4. Places ingredients with no aisle under Other.
-5. Returns empty object for empty plan.
+`AppButton` (press, disabled, busy spinner, accessibility role, unknown variant), `Card`, `Tag`, `MacroPills` (with, without and 0 kcal), `Stepper` (+ / −, default and custom minimum).
 
-### 3) Food preferences service
+### Cloud Functions ([functions/index.test.js](functions/index.test.js), 36 tests)
 
-File: src/services/preferences.test.js
+- **suggestRecipes:** refuses callers who aren't signed in; uses the secret and model; week mode vs one-day mode prompts; exact recipe counts; dinner count kept between 1 and 4; carb level; spice wording for every level and the default; dinner styles or "any style"; foods to use and avoid; refusals and badly shaped answers give a friendly "try again".
+- **askCoach:** sign-in, Fuelin token and question required; reply joining; Fuelin connected with the token for that question only; **safety: only read-only Fuelin tools enabled, all 7 write tools checked to be off**; instructions include today and food choices; last 20 messages only; pause and continue, giving up after 4 pauses; refusal; expired Fuelin sign-in; empty-reply fallback.
 
-Purpose:
-- Verify preference persistence behavior.
-- Verify Fuelin dietary profile import behavior.
+### Functional: whole screens ([tests/functional](tests/functional))
 
-Mocking:
-- AsyncStorage is mocked with React Native AsyncStorage test mock.
-- Fuelin callTool is mocked.
+| File | Tests | User journeys |
+| --- | --- | --- |
+| `week.test.js` | 10 | Connect card and sign-in; still to eat; Calories bar; day cards (name, Today, carb level); past days coloured and "Nothing logged"; today "so far"; future targets; "Updated from Fuelin at"; Refresh; Sign out; error shown. |
+| `foods.test.js` | 11 | Empty start; add include and avoid chips; duplicates ignored; Add disabled until typing; remove by tapping; saved across reopen; Fuelin import and its error; dinner styles on / off; spice level; old saved choices. |
+| `recipes.test.js` | 13 | Sign-in prompt; starts on today; day dropdown with Today and carb levels; request contents (day, carb level, what's left, styles, spice, 3 dinners); meal order with "choose one of 3"; labels and pills; show / hide recipe; servings wording; Add to my week; Update my week; each day keeps its recipes; saved across reopen; error. |
+| `shopping.test.js` | 7 | Empty state; meals by day; merged and scaled list by aisle; ticks, counter and saved ticks; Clear ticks; remove one day's copy; Start a new week. |
+| `coach.test.js` | 6 | Welcome card; starter questions; typed question with the chat so far; send off until typing; error handling (shown, question restored, never sent to the coach); new chat. |
+| `app.test.js` | 2 | All five tabs in order, each opening its own screen (real navigation). |
+| `regression.test.js` | 9 | See [The regression pack](#the-regression-pack). |
 
-Tests:
-1. loadPrefs starts with empty include/exclude arrays.
-2. savePrefs and loadPrefs round-trip data correctly.
-3. importFuelinAvoids merges avoids and intolerances without duplicates.
-4. importFuelinAvoids throws clear error when Fuelin returns an error.
+## What is not automated (check on the phone)
 
-## Test-to-Code Traceability
+These need a real phone, real accounts or a human eye, so they stay as manual checks in each step file:
 
-This section maps each suite to the production files and behavior it protects.
+- Signing in to the real Fuelin, and real Claude answers (quality and timing).
+- How things look: colours, spacing, and text fitting at Claire's large text size.
+- Switching to the Fuelin app and back (the app-returns-to-foreground refresh is wired up, but only the phone shows it really happens).
+- Deployed Cloud Functions matching the app version.
 
-### macros.test.js protects
+## Known issues found while writing the tests
 
-- src/utils/macros.js
-- summariseWeek weekly totals (eaten and goals)
-- summariseWeek forward-looking still-to-eat calculation
-- floor-at-zero behavior for still-to-eat
-- kcal macro-to-calorie conversion formula
-- todayISO local date formatting used by weekly logic
+1. **Fixed: This week could get stuck after a failed load** ([src/screens/WeekScreen.js](src/screens/WeekScreen.js)). Refresh and Sign out used to show only once the week had loaded, so an expired Fuelin sign-in couldn't be fixed in the app. They now show whenever signed in, and signing out clears the old error. Protected by the "fix:" test in `regression.test.js`.
+2. **Open: suggestRecipes and null lists** ([functions/index.js](functions/index.js)). If a caller sent `include`, `exclude` or `cuisines` as `null` instead of leaving them out, the function would fail with a generic error. The app always sends lists, so this can't happen today.
 
-### shoppingList.test.js protects
+## Adding tests
 
-- src/utils/shoppingList.js
-- ingredient scaling by planned servings
-- merge key normalization by item + unit
-- aisle grouping output shape
-- fallback to Other aisle when missing
-- empty-plan behavior
-
-### preferences.test.js protects
-
-- src/services/preferences.js
-- AsyncStorage persistence contract for include/exclude lists
-- integration contract with Fuelin get_dietary_profile tool call
-- duplicate prevention when importing avoids/intolerances
-- error propagation when Fuelin call returns failure
-
-## Why this strategy works
-
-- It focuses on high-value logic where correctness matters most.
-- It avoids flaky network-dependent tests.
-- It keeps feedback fast with lightweight unit tests.
-- It enforces quality at commit, push, and CI levels.
-
-## Suggested future additions
-
-- Service tests for recipe/plan workflows.
-- Validation tests for Firebase callable payload shaping.
-- UI behavior tests for tab screens once feature set stabilizes.
+- **New maths or logic:** put it in `src/utils` as a pure function, and add unit tests in the matching `.test.js` next to it.
+- **New or changed service:** unit-test it with its outside world faked (see `fuelin.test.js` for `fetch`, `recipes.test.js` for Firebase).
+- **New or changed screen behaviour:** add a functional test in `tests/functional/` that does what Claire would do, and checks what she'd see and what's saved.
+- **Cloud Function change:** add to `functions/index.test.js`, checking the request sent to Claude and how each kind of answer is handled.
+- **Bug fix:** add a named test to `tests/functional/regression.test.js` (or the unit file) that fails without the fix.
+- Name every test after the behaviour, in plain English, and run `npm run test:regression` before committing.

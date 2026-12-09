@@ -1,3 +1,5 @@
+// This week tab: Fuelin sign-in, what's still to eat until Sunday, the week's totals and a card for each day.
+// It re-reads Fuelin when the tab opens, when the app comes back to the front, and on pull-down.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -7,7 +9,6 @@ import { dayCalories, dayLabel, kcal, todayISO } from '../utils/macros';
 import { colors, macro, radius, spacing, type } from '../theme';
 import { AppButton, Card, MacroPills, Tag } from '../components/ui';
 
-// A coloured progress bar with its label and numbers, e.g. "Protein   73 / 455 g".
 // Red / amber / green colours for how close a day's calories are to target.
 const STATUS = {
   green: { bg: '#E3F1EA', fg: '#1F5E43', dot: '#2E9E5B' },
@@ -39,6 +40,7 @@ function DayCalories({ day, today }) {
   );
 }
 
+// A coloured progress bar with its label and numbers, e.g. "Protein   73 / 455 g" (unit can be "kcal").
 function Bar({ label, value, goal, colour, unit = 'g' }) {
   const pct = goal > 0 ? Math.min(1, value / goal) : 0;
   return (
@@ -69,6 +71,7 @@ function MiniBar({ letter, value, goal, colour }) {
   );
 }
 
+// The This week screen. Shows a sign-in card until Fuelin is connected.
 export default function WeekScreen() {
   const [week, setWeek] = useState(null);
   const [status, setStatus] = useState('');
@@ -184,14 +187,17 @@ export default function WeekScreen() {
               </View>
             </Card>
           ))}
-
-          <View style={styles.buttons}>
-            <AppButton variant="secondary" title={busy ? 'Refreshing…' : '↻  Refresh'} busy={busy} onPress={load} />
-            <AppButton variant="outline" title="Sign out of Fuelin" onPress={async () => {
-              await signOut(); setSignedIn(false); setWeek(null);
-            }} />
-          </View>
         </>
+      )}
+
+      {/* Shown whenever signed in, even if loading failed, so an expired Fuelin sign-in can always be fixed. */}
+      {signedIn && (
+        <View style={styles.buttons}>
+          <AppButton variant="secondary" title={busy ? 'Refreshing…' : '↻  Refresh'} busy={busy} onPress={load} />
+          <AppButton variant="outline" title="Sign out of Fuelin" onPress={async () => {
+            await signOut(); setSignedIn(false); setWeek(null); setStatus('');
+          }} />
+        </View>
       )}
     </ScrollView>
   );
