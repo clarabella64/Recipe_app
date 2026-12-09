@@ -11,7 +11,10 @@ import CoachScreen from './src/screens/CoachScreen';
 const Tab = createBottomTabNavigator();
 
 // Emoji tab icons, same idea as Championes.
-const icon = (emoji) => ({ focused }) => <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{emoji}</Text>;
+const icon = (emoji) => {
+  const TabIcon = ({ focused }) => <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{emoji}</Text>;
+  return TabIcon;
+};
 
 export default function App() {
   return (
