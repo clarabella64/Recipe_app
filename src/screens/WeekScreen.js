@@ -2,18 +2,49 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { signIn, signOut, getAccessToken } from '../services/fuelinAuth';
 import { getWeeklyMacros } from '../services/macros';
-import { dayLabel, kcal, todayISO } from '../utils/macros';
+import { dayCalories, dayLabel, kcal, todayISO } from '../utils/macros';
 import { colors, macro, radius, spacing, type } from '../theme';
 import { AppButton, Card, MacroPills, Tag } from '../components/ui';
 
 // A coloured progress bar with its label and numbers, e.g. "Protein   73 / 455 g".
-function Bar({ label, value, goal, colour }) {
+// Red / amber / green colours for how close a day's calories are to target.
+const STATUS = {
+  green: { bg: '#E3F1EA', fg: '#1F5E43', dot: '#2E9E5B' },
+  amber: { bg: '#FDF1DC', fg: '#8A5A0F', dot: '#E9A23B' },
+  red: { bg: '#FBEAEA', fg: '#B42318', dot: '#D64545' },
+};
+
+// The calories line on a day card: "1,322 / 1,550 kcal" plus a coloured "15% under" label.
+function DayCalories({ day, today }) {
+  const c = dayCalories(day, today);
+  const n = (x) => x.toLocaleString();
+  if (c.when === 'future') return <Text style={styles.kcalLine}>Target {n(c.target)} kcal</Text>;
+  if (c.actual === 0) return <Text style={styles.kcalLine}>Nothing logged · target {n(c.target)} kcal</Text>;
+  const pct = Math.round(Math.abs(c.offBy) * 100);
+  const label = pct === 0 ? 'On target' : `${pct}% ${c.offBy > 0 ? 'over' : 'under'}`;
+  const s = STATUS[c.status];
+  return (
+    <View style={styles.kcalRow}>
+      <Text style={[styles.kcalLine, { marginBottom: 0 }]}>
+        <Text style={styles.kcalActual}>{n(c.actual)}</Text> / {n(c.target)} kcal{c.status === 'none' ? ' so far' : ''}
+      </Text>
+      {s && (
+        <View style={[styles.badge, { backgroundColor: s.bg }]}>
+          <View style={[styles.dot, { backgroundColor: s.dot }]} />
+          <Text style={[styles.badgeText, { color: s.fg }]}>{label}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Bar({ label, value, goal, colour, unit = 'g' }) {
   const pct = goal > 0 ? Math.min(1, value / goal) : 0;
   return (
     <View style={styles.barBlock}>
       <View style={styles.barTop}>
         <Text style={styles.barLabel}>{label}</Text>
-        <Text style={type.small}>{value} / {goal} g</Text>
+        <Text style={type.small}>{value.toLocaleString()} / {goal.toLocaleString()} {unit}</Text>
       </View>
       <View style={styles.barTrack}>
         <View style={{ flex: pct, backgroundColor: colour }} />
@@ -89,6 +120,7 @@ export default function WeekScreen() {
 
           <Card>
             <Text style={styles.cardTitle}>Week so far</Text>
+            <Bar label="Calories" value={kcal(week.eaten)} goal={kcal(week.goal)} colour={macro.kcal.bar} unit="kcal" />
             <Bar label="Protein" value={week.eaten.protein} goal={week.goal.protein} colour={macro.protein.bar} />
             <Bar label="Carbs" value={week.eaten.carb} goal={week.goal.carb} colour={macro.carbs.bar} />
             <Bar label="Fat" value={week.eaten.fat} goal={week.goal.fat} colour={macro.fat.bar} />
@@ -104,6 +136,7 @@ export default function WeekScreen() {
               {!!d.carbLevel && (
                 <Text style={styles.carbLevel}>{d.carbLevel.charAt(0).toUpperCase() + d.carbLevel.slice(1)}</Text>
               )}
+              <DayCalories day={d} today={today} />
               <View style={styles.miniRow}>
                 <MiniBar letter="P" value={d.protein} goal={d.proteinGoal} colour={macro.protein.bar} />
                 <MiniBar letter="C" value={d.carb} goal={d.carbGoal} colour={macro.carbs.bar} />
@@ -144,6 +177,12 @@ const styles = StyleSheet.create({
   carbLevel: { ...type.small, marginTop: 2, marginBottom: spacing.md },
   dayName: { ...type.body, fontWeight: '700' },
   miniRow: { flexDirection: 'row', gap: spacing.md },
+  kcalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  kcalLine: { ...type.small, fontSize: 14, color: colors.text, marginBottom: spacing.md },
+  kcalActual: { fontWeight: '700' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, paddingVertical: 3, paddingHorizontal: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  badgeText: { fontSize: 13, fontWeight: '700' },
   miniText: { ...type.small, fontSize: 12, marginBottom: 4 },
   miniTrack: { height: 6, borderRadius: radius.pill, backgroundColor: colors.bg, flexDirection: 'row', overflow: 'hidden' },
   buttons: { gap: spacing.sm, marginTop: spacing.sm },

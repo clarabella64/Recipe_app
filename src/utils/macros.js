@@ -48,3 +48,19 @@ export function dayLabel(iso) {
   const d = new Date(iso + 'T12:00:00');
   return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
+
+// Calories for one day: the target from Fuelin's macro goals, the actual from what was logged (4/4/9 kcal per gram).
+// status is 'green' (within 10% of target), 'amber' (10% to 25% off), 'red' (more than 25% off, over or under),
+// or 'none' when there's nothing to judge yet: a future day, a day with nothing logged,
+// or today while it's still more than 10% under target (the day isn't over).
+export function dayCalories(d, today = todayISO()) {
+  const n = (key) => Number(d[key]) || 0;
+  const target = kcal({ protein: n('proteinGoal'), carb: n('carbGoal'), fat: n('fatGoal') });
+  const actual = kcal({ protein: n('protein'), carb: n('carb'), fat: n('fat') });
+  const offBy = target > 0 ? (actual - target) / target : 0; // -0.12 means 12% under, 0.3 means 30% over
+  const when = d.date < today ? 'past' : d.date === today ? 'today' : 'future';
+  const off = Math.abs(offBy);
+  let status = off <= 0.1 ? 'green' : off <= 0.25 ? 'amber' : 'red';
+  if (when === 'future' || actual === 0 || target === 0 || (when === 'today' && offBy < -0.1)) status = 'none';
+  return { target, actual, offBy, status, when };
+}

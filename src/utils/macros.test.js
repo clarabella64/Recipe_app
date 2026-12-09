@@ -1,4 +1,4 @@
-import { summariseWeek, kcal, todayISO, dayLeft, dayLabel } from './macros';
+import { summariseWeek, kcal, todayISO, dayLeft, dayLabel, dayCalories } from './macros';
 
 const day = (date, protein, carb, fat, proteinGoal, carbGoal, fatGoal) =>
   ({ date, protein, carb, fat, proteinGoal, carbGoal, fatGoal });
@@ -50,4 +50,23 @@ test('dayLeft is the day\'s goal minus what was eaten, never below zero', () => 
 
 test('dayLabel turns a date into a friendly day name', () => {
   expect(dayLabel('2026-12-14')).toBe('Monday 14 Dec');
+});
+
+test('dayCalories: green within 10%, amber 10-25%, red over 25%, over or under', () => {
+  const day = (protein, carb, fat) =>
+    ({ date: '2026-12-08', protein, carb, fat, proteinGoal: 100, carbGoal: 100, fatGoal: 20 }); // target 980 kcal
+  expect(dayCalories(day(100, 100, 20), '2026-12-09')).toMatchObject({ target: 980, actual: 980, status: 'green' });
+  expect(dayCalories(day(90, 90, 18), '2026-12-09').status).toBe('green'); // 10% under
+  expect(dayCalories(day(80, 80, 16), '2026-12-09').status).toBe('amber'); // 20% under
+  expect(dayCalories(day(120, 120, 24), '2026-12-09').status).toBe('amber'); // 20% over
+  expect(dayCalories(day(70, 70, 14), '2026-12-09').status).toBe('red'); // 30% under
+  expect(dayCalories(day(130, 130, 26), '2026-12-09').status).toBe('red'); // 30% over
+});
+
+test('dayCalories: no colour for future days, empty days, or today while still under', () => {
+  const d = { protein: 50, carb: 50, fat: 10, proteinGoal: 100, carbGoal: 100, fatGoal: 20 };
+  expect(dayCalories({ ...d, date: '2026-12-10' }, '2026-12-09').status).toBe('none'); // future
+  expect(dayCalories({ ...d, date: '2026-12-09' }, '2026-12-09').status).toBe('none'); // today, 50% under so far
+  expect(dayCalories({ ...d, date: '2026-12-09', protein: 130, carb: 130, fat: 26 }, '2026-12-09').status).toBe('red'); // today, already 30% over
+  expect(dayCalories({ ...d, date: '2026-12-08', protein: 0, carb: 0, fat: 0 }, '2026-12-09').status).toBe('none'); // nothing logged
 });
