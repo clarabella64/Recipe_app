@@ -105,3 +105,54 @@ test('not signed in: throws before calling Fuelin', async () => {
   await expect(fuelin.callTool('whoami')).rejects.toThrow('Not signed in to Fuelin');
   expect(global.fetch).not.toHaveBeenCalled();
 });
+
+// Regression (step 39): switching tabs while the Coach was reading Fuelin showed "Internal error".
+test('a JSON-RPC Internal error starts a fresh session and asks once more', async () => {
+  handshake().mockResolvedValueOnce(reply({ body: { jsonrpc: '2.0', id: 2, error: { code: -32603, message: 'Internal error' } } }));
+  global.fetch
+    .mockResolvedValueOnce(reply({ body: { jsonrpc: '2.0', id: 3, result: {} }, session: 'sess-2' }))
+    .mockResolvedValueOnce(reply({ status: 202 }))
+    .mockResolvedValueOnce(result(4, { content: [{ type: 'text', text: 'ok' }] }));
+  expect((await fuelin.callTool('get_week_summary')).text).toBe('ok');
+  expect(sent(3).method).toBe('initialize');
+  expect(headers(3)['Mcp-Session-Id']).toBeUndefined(); // the old session is forgotten
+  expect(headers(5)['Mcp-Session-Id']).toBe('sess-2');
+  expect(sent(5).params.name).toBe('get_week_summary');
+});
+
+test('an HTTP 404 (session gone) also starts a fresh session and asks once more', async () => {
+  handshake().mockResolvedValueOnce(reply({ status: 404, body: 'Session not found' }));
+  handshake().mockResolvedValueOnce(result(4, { content: [{ type: 'text', text: 'ok' }] }));
+  expect((await fuelin.callTool('whoami')).text).toBe('ok');
+  expect(global.fetch).toHaveBeenCalledTimes(6);
+});
+
+test('only asks once more: a second failure is shown', async () => {
+  handshake().mockResolvedValueOnce(reply({ status: 404, body: 'gone' }));
+  handshake().mockResolvedValueOnce(reply({ status: 404, body: 'still gone' }));
+  await expect(fuelin.callTool('whoami')).rejects.toThrow('Fuelin tools/call failed: 404 still gone');
+  expect(global.fetch).toHaveBeenCalledTimes(6);
+});
+
+test('never sends log_food twice, even if Fuelin lost the session', async () => {
+  handshake().mockResolvedValueOnce(reply({ body: { jsonrpc: '2.0', id: 2, error: { code: -32603, message: 'Internal error' } } }));
+  await expect(fuelin.callTool('log_food', { slot: 'Lunch' })).rejects.toThrow('Internal error');
+  expect(global.fetch).toHaveBeenCalledTimes(3);
+});
+
+test('two screens asking at once share one handshake', async () => {
+  let open;
+  global.fetch
+    .mockImplementationOnce(() => new Promise((r) => { open = r; }))
+    .mockResolvedValueOnce(reply({ status: 202 }))
+    .mockResolvedValueOnce(result(2, { content: [{ type: 'text', text: 'a' }] }))
+    .mockResolvedValueOnce(result(3, { content: [{ type: 'text', text: 'b' }] }));
+  const a = fuelin.callTool('get_week_summary');
+  const b = fuelin.callTool('get_dietary_profile');
+  await new Promise((r) => setTimeout(r, 0));
+  open(reply({ body: { jsonrpc: '2.0', id: 1, result: {} }, session: 'sess-1' }));
+  await Promise.all([a, b]);
+  const methods = global.fetch.mock.calls.map((c) => JSON.parse(c[1].body).method);
+  expect(methods.filter((m) => m === 'initialize')).toHaveLength(1);
+  expect(global.fetch).toHaveBeenCalledTimes(4);
+});
