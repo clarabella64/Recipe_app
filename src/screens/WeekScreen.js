@@ -8,6 +8,7 @@ import { getWeeklyMacros } from '../services/macros';
 import { dayCalories, dayLabel, kcal, todayISO } from '../utils/macros';
 import { colors, macro, radius, spacing, type } from '../theme';
 import { AppButton, Card, MacroPills, Tag } from '../components/ui';
+import Trends from '../components/Trends';
 
 // Red / amber / green colours for how close a day's calories are to target.
 const STATUS = {
@@ -187,6 +188,11 @@ export default function WeekScreen() {
               </View>
             </Card>
           ))}
+
+          <Card>
+            <Text style={styles.cardTitle}>Trends</Text>
+            <Trends week={week} />
+          </Card>
         </>
       )}
 

@@ -10,6 +10,10 @@ import { addToPlan } from '../services/plan';
 import { dayLabel, dayLeft, kcal, todayISO } from '../utils/macros';
 import { colors, radius, spacing, type } from '../theme';
 import { AppButton, Card, MacroPills, Stepper, Tag } from '../components/ui';
+import LogSheet from '../components/LogSheet';
+import QuickPicks from '../components/QuickPicks';
+import RecipeDetails from '../components/RecipeDetails';
+import { canLog, recipeItems } from '../utils/fuelinItems';
 
 const SAVED = 'recipes_by_day'; // { '2026-12-14': [recipes], ... } kept on the phone
 const DINNER_CHOICES = 3; // how many dinners to choose between each day
@@ -19,8 +23,10 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1); // "moderate carb" be
 
 // One recipe card. Tap it to show the ingredients and method. The − / + sets servings, and the button adds it
 // to that day in the plan, or updates the servings if it was already added.
-function RecipeCard({ recipe, day }) {
+// On today or an earlier day, "Log to Fuelin" opens the "Log this?" box. onLogged() runs after a log or undo.
+function RecipeCard({ recipe, day, onLogged }) {
   const [open, setOpen] = useState(false);
+  const [logging, setLogging] = useState(false);
   const [servings, setServings] = useState(recipe.servings);
   const [added, setAdded] = useState(false); // false, or the servings that were added
   const m = recipe.macrosPerServing;
@@ -46,19 +52,11 @@ function RecipeCard({ recipe, day }) {
       </Pressable>
 
       {open && (
-        <View>
-          <Text style={styles.sub}>Ingredients</Text>
-          {recipe.ingredients.map((i, n) => (
-            <Text key={n} style={styles.line}>• {i.quantity} {i.unit} {i.item}</Text>
-          ))}
-          <Text style={styles.sub}>Method</Text>
-          {recipe.steps.map((s, n) => (
-            <View key={n} style={styles.stepRow}>
-              <Text style={styles.stepNum}>{n + 1}</Text>
-              <Text style={[styles.line, { flex: 1 }]}>{s}</Text>
-            </View>
-          ))}
-        </View>
+        <RecipeDetails
+          ingredients={recipe.ingredients}
+          steps={recipe.steps}
+          note={`For ${recipe.servings} ${recipe.servings === 1 ? 'serving' : 'servings'}`}
+        />
       )}
 
       <View style={styles.divider} />
@@ -75,6 +73,19 @@ function RecipeCard({ recipe, day }) {
       </View>
       {upToDate && (
         <Text style={styles.addedNote}>Added to {dayLabel(day)}. The ingredients are on your Shopping list.</Text>
+      )}
+      {canLog(day, todayISO()) && (
+        <AppButton small variant="outline" style={styles.logButton} title="📝  Log to Fuelin" onPress={() => setLogging(true)} />
+      )}
+      {logging && (
+        <LogSheet
+          name={recipe.name}
+          day={day}
+          slot={recipe.meal}
+          makeItems={(n) => recipeItems(recipe, n)}
+          onClose={() => setLogging(false)}
+          onLogged={onLogged}
+        />
       )}
     </Card>
   );
@@ -179,6 +190,11 @@ export default function RecipesScreen() {
     }
   }
 
+  // After a log or undo, read Fuelin again so "Still to eat that day" is up to date.
+  function refreshWeek() {
+    getWeeklyMacros().then(setWeek).catch(() => {});
+  }
+
   const isError = status.startsWith('Error');
 
   return (
@@ -215,14 +231,17 @@ export default function RecipesScreen() {
         </Card>
       )}
 
+      {!!selected && <QuickPicks day={date} onLogged={refreshWeek} />}
+
       {recipes.map((r, n) => (
         <React.Fragment key={date + r.name}>
           {r.meal === 'Dinner' && dinnerCount > 1 && (n === 0 || recipes[n - 1].meal !== 'Dinner') && (
             <Text style={styles.groupTitle}>🍽️  Dinner: choose one of {dinnerCount}</Text>
           )}
-          <RecipeCard recipe={r} day={date} />
+          <RecipeCard recipe={r} day={date} onLogged={refreshWeek} />
         </React.Fragment>
       ))}
+
     </ScrollView>
   );
 }
@@ -266,15 +285,9 @@ const styles = StyleSheet.create({
   name: { ...type.heading, fontSize: 19, marginBottom: spacing.sm },
   perServing: { ...type.small, marginBottom: spacing.xs },
   link: { color: colors.primary, fontWeight: '600', marginTop: spacing.md },
-  sub: { ...type.body, fontWeight: '700', marginTop: spacing.lg, marginBottom: spacing.xs },
-  line: { ...type.body, fontSize: 15, lineHeight: 22 },
-  stepRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
-  stepNum: {
-    width: 22, height: 22, borderRadius: 11, textAlign: 'center', lineHeight: 22, fontSize: 12, fontWeight: '700',
-    color: colors.primaryDark, backgroundColor: colors.primarySoft, overflow: 'hidden',
-  },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.md },
   planRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   servingsLabel: { ...type.small, fontSize: 14, width: 56 },
   addedNote: { ...type.small, color: colors.primaryDark, marginTop: spacing.sm },
+  logButton: { marginTop: spacing.sm },
 });

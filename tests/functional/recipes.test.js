@@ -108,15 +108,21 @@ test('each card shows its meal and style labels, time and macro pills', async ()
   expect(screen.getAllByText('500 kcal')).toHaveLength(6);
 });
 
-test('Show recipe opens the ingredients and numbered method, and Hide recipe closes them', async () => {
+test('Show recipe opens an Ingredients tab, Method shows the numbered steps, and Hide recipe closes them', async () => {
   await openRecipes();
   await suggest();
   await fireEvent.press(screen.getAllByText('Show recipe ▾')[0]);
-  expect(screen.getByText('Ingredients')).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Ingredients', selected: true })).toBeTruthy();
+  expect(screen.getByText('For 1 serving')).toBeTruthy();
   expect(screen.getByText('• 1 pcs Onion')).toBeTruthy();
+  expect(screen.queryByText('Chop it.')).toBeNull();
+  await fireEvent.press(screen.getByText('Method'));
   expect(screen.getByText('Chop it.')).toBeTruthy();
+  expect(screen.getByText('Cook it.')).toBeTruthy();
+  expect(screen.queryByText('• 1 pcs Onion')).toBeNull();
   await fireEvent.press(screen.getByText('Hide recipe ▴'));
   expect(screen.queryByText('Ingredients')).toBeNull();
+  expect(screen.queryByText('Method')).toBeNull();
 });
 
 test('the − and + control changes servings and says "serving" or "servings"', async () => {

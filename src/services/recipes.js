@@ -18,3 +18,13 @@ export async function getRecipes({
   });
   return data.recipes;
 }
+
+// Asks the writeMethod Cloud Function (also in London) to write cooking steps for a meal from its ingredients.
+const method = httpsCallable(getFunctions(app, 'europe-west2'), 'writeMethod', { timeout: 120000 });
+
+// meal: { name, servings, ingredients: [{ quantity, unit, item }] }. Returns the steps, or [] if none came back.
+export async function writeMethodSteps({ name, servings, ingredients }) {
+  if (!auth.currentUser) await signInAnonymously(auth);
+  const { data } = await method({ name, servings, ingredients });
+  return (data && data.steps) || [];
+}

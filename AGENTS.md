@@ -5,7 +5,7 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 - JavaScript (no TypeScript), Expo SDK 58, runs in Expo Go. See [README.md](README.md), [architecture.md](architecture.md), [prd.md](prd.md), [testing.md](testing.md).
 - Changes are usually given as step files in `steps/`. Follow them exactly and change nothing else; flag anything that looks wrong instead of silently "fixing" it.
 - Claire runs the app and deploys Cloud Functions herself (`firebase deploy --only functions:<name>`). Don't deploy unless asked.
-- Fuelin is read-only: never call or enable Fuelin tools that change data.
+- Fuelin is read-only, with one exception: the app may call `log_food` and `undo_last_log` (in `src/services/fuelinLog.js`) only after Claire taps "Yes, log it" or "Undo" in the "Log this to Fuelin?" box. Never call or enable any other Fuelin tool that changes data, and the coach stays read-only.
 - Every change keeps the regression pack green: `npm run test:regression` (lint + unit + functional + Cloud Function tests). New logic gets unit tests, new user-visible behaviour gets a functional test in `tests/functional/`, and every bug fix gets a regression test.
 - Keep comments short and in plain English: a header comment per file, and one per exported function or component.
 

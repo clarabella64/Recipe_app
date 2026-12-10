@@ -132,7 +132,7 @@ Three Jest projects: **unit** (next to the code), **functional** (whole screens,
 ## Key design decisions
 
 - LLM access only on the server, so the API key never ships in the app.
-- Fuelin is read-only everywhere: the app only calls read tools, and the coach has write tools switched off.
+- Fuelin is read-only, with one exception: the app logs food (`log_food`) and takes back its last log (`undo_last_log`) only after Claire taps "Yes, log it" or "Undo". No other write tool is used, and the coach has every write tool switched off.
 - Planning data lives on the phone: simple, fast, private, no account needed.
 - Maths lives in pure functions in `src/utils` so it's easy to test.
 

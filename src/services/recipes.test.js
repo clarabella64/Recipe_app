@@ -1,7 +1,7 @@
 // Unit tests for the app side of the recipe function call (src/services/recipes.js).
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { signInAnonymously } from 'firebase/auth';
-import { getRecipes } from './recipes';
+import { getRecipes, writeMethodSteps } from './recipes';
 
 // Mocks (Jest moves these above the imports).
 const mockCall = jest.fn();
@@ -12,7 +12,6 @@ jest.mock('firebase/functions', () => ({
 }));
 jest.mock('firebase/auth', () => ({ signInAnonymously: jest.fn(async () => { mockAuth.currentUser = { uid: 'anon' }; }) }));
 jest.mock('./firebase', () => ({ app: 'app', get auth() { return mockAuth; } }));
-
 
 const base = { stillToEat: { protein: 100, carb: 200, fat: 50 }, include: ['rice'], exclude: ['fish'], dietaryPreference: 'omnivore' };
 
@@ -58,4 +57,18 @@ test('dinnerOptions defaults to 1, so a day asks for 4 recipes', async () => {
 
 test('returns the recipes list from the function', async () => {
   expect(await getRecipes(base)).toEqual([{ name: 'Chilli' }]);
+});
+
+test('writeMethodSteps calls writeMethod in europe-west2 with a 2 minute timeout and returns the steps', async () => {
+  expect(httpsCallable).toHaveBeenCalledWith('fns', 'writeMethod', { timeout: 120000 });
+  mockCall.mockResolvedValue({ data: { steps: ['Mix.'] } });
+  const meal = { name: 'Bowl', servings: 1, ingredients: [{ item: 'Oats' }] };
+  expect(await writeMethodSteps(meal)).toEqual(['Mix.']);
+  expect(signInAnonymously).toHaveBeenCalled();
+  expect(mockCall).toHaveBeenCalledWith(meal);
+  mockCall.mockResolvedValue({ data: null });
+  mockAuth.currentUser = { uid: 'anon' };
+  signInAnonymously.mockClear();
+  expect(await writeMethodSteps(meal)).toEqual([]);
+  expect(signInAnonymously).not.toHaveBeenCalled();
 });

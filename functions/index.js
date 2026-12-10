@@ -1,6 +1,7 @@
 // Recipe App Cloud Functions.
 // suggestRecipes: asks Claude for recipes that fit the macros still to eat (this week, or one chosen day).
 // askCoach: the nutrition coach chat, further down.
+// writeMethod: writes the cooking steps for a saved meal that only has ingredients, at the end.
 // The Anthropic key is a Firebase secret (ANTHROPIC_API_KEY) and never ships in the app.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
@@ -10,6 +11,35 @@ const { zodOutputFormat } = require('@anthropic-ai/sdk/helpers/zod');
 const { z } = require('zod');
 
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
+
+// Turns an error from Claude (the Anthropic API) into a clear message for the app, instead of "INTERNAL".
+// The full error is written to the function's log (see it with: firebase functions:log).
+function claudeError(e) {
+  if (e instanceof HttpsError) return e;
+  const status = e && e.status;
+  const msg = String((e && e.error && e.error.error && e.error.error.message) || (e && e.message) || '');
+  logger.error('Claude call failed', { status, message: msg });
+  if (/usage limit|spend limit|credit balance|billing/i.test(msg)) {
+    return new HttpsError('resource-exhausted',
+      'Your Anthropic account has reached its monthly limit. Raise it in the Anthropic Console (Settings, then Limits), or wait until next month.');
+  }
+  if (status === 401 || status === 403) {
+    return new HttpsError('failed-precondition', 'The Anthropic key is not working. Check the ANTHROPIC_API_KEY secret in Firebase.');
+  }
+  if (status === 429 || status === 529 || status >= 500) {
+    return new HttpsError('unavailable', 'Claude is busy right now. Try again in a minute.');
+  }
+  return new HttpsError('unknown', 'Claude could not answer: ' + (msg.slice(0, 200) || 'unknown error'));
+}
+
+// Wraps a function's work so any Claude error reaches the app as a clear message.
+const withClearErrors = (handler) => async (request) => {
+  try {
+    return await handler(request);
+  } catch (e) {
+    throw claudeError(e);
+  }
+};
 
 // The exact shape Claude must answer in (checked with zod), so the app always gets the fields it needs.
 const Ingredient = z.object({
@@ -39,7 +69,7 @@ const RecipeList = z.object({ recipes: z.array(Recipe) });
 // day also day, carbLevel, cuisines, spice and dinnerOptions. Returns { recipes: [...] }.
 exports.suggestRecipes = onCall(
   { secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300, memory: '512MiB', region: 'europe-west2' },
-  async (request) => {
+  withClearErrors(async (request) => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
     const {
       stillToEat = {},
@@ -105,7 +135,7 @@ exports.suggestRecipes = onCall(
       throw new HttpsError('unavailable', 'No recipes came back. Try again.');
     }
     return response.parsed_output; // { recipes: [...] }
-  },
+  }),
 );
 
 // askCoach: Claire's nutrition agent (ported from my-agent/nutrition_agent.py).
@@ -145,7 +175,7 @@ How to work:
 // Called from the app with { fuelinToken, chat, include, exclude }. Returns { reply }.
 exports.askCoach = onCall(
   { secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300, memory: '512MiB', region: 'europe-west2' },
-  async (request) => {
+  withClearErrors(async (request) => {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
     const { fuelinToken, chat = [], include = [], exclude = [] } = request.data || {};
     if (!fuelinToken) throw new HttpsError('failed-precondition', 'Sign in to Fuelin first.');
@@ -192,5 +222,48 @@ exports.askCoach = onCall(
       return { reply: reply || 'I had nothing to say to that. Try asking another way.' };
     }
     throw new HttpsError('deadline-exceeded', 'That took too long. Try a shorter question.');
-  },
+  }),
+);
+
+// writeMethod: writes cooking steps for a meal that only has a list of foods (a Fuelin saved meal).
+// The app saves the answer on the phone, so each meal is only written once.
+const Method = z.object({ steps: z.array(z.string()) });
+
+// Called from the app with { name, servings, ingredients: [{ quantity, unit, item }] }. Returns { steps: [...] }.
+exports.writeMethod = onCall(
+  { secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, region: 'europe-west2' },
+  withClearErrors(async (request) => {
+    if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+    const { name = '', servings = 1, ingredients = [] } = request.data || {};
+    if (!Array.isArray(ingredients) || ingredients.length === 0) {
+      throw new HttpsError('invalid-argument', 'There are no ingredients to write a method from.');
+    }
+    const list = ingredients
+      .slice(0, 40)
+      .map((i) => `- ${[i.quantity, i.unit, i.item].filter((x) => x != null && x !== '').join(' ')}`)
+      .join('\n');
+
+    const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
+    const response = await client.messages.parse({
+      model: 'claude-opus-5-5',
+      max_tokens: 8000,
+      output_config: { effort: 'low', format: zodOutputFormat(Method) },
+      messages: [{
+        role: 'user',
+        content:
+          `Write a short, clear method for "${String(name).slice(0, 100)}" (${Number(servings) || 1} serving(s)), ` +
+          'for a home cook in the UK. Use only these ingredients, in these amounts:\n' +
+          list +
+          '\nGive 3 to 8 numbered-style steps as plain sentences (no numbers at the start), with times and ' +
+          'temperatures in °C where useful. If something is ready to eat (like yoghurt or a ready meal), ' +
+          'just say how to put it together or heat it.',
+      }],
+    });
+
+    if (response.stop_reason === 'refusal' || !response.parsed_output) {
+      logger.warn('No method returned', { stop_reason: response.stop_reason });
+      throw new HttpsError('unavailable', 'No method came back. Try again.');
+    }
+    return response.parsed_output; // { steps: [...] }
+  }),
 );
