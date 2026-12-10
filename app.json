@@ -35,6 +35,12 @@
           "backgroundColor": "#F7F5F0"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "1e47e18e-03ef-4e04-9646-05465429a6ef"
+      }
+    },
+    "owner": "clarabell64"
   }
 }
