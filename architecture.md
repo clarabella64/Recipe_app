@@ -6,6 +6,8 @@ Recipe App is an Expo (SDK 58) React Native app with two Firebase Cloud Function
 The app reads nutrition data from Fuelin (read-only), keeps the user's own planning data on the phone,
 and asks Claude (via the Cloud Functions) for recipes and coaching.
 
+More pictures (app layers, sign-in, recipes, coach, storage, tests): [architecture_diagram.md](architecture_diagram.md).
+
 ## High-level diagram
 
 ```mermaid

@@ -20,7 +20,7 @@ chat "coach" that can read your Fuelin plan.
 - Recipe ideas and the coach run in two **Firebase Cloud Functions** (`suggestRecipes`, `askCoach`), which call Claude. The Anthropic key lives only in Firebase, never in the app.
 - Your food choices, week plan, shopping ticks and saved recipes are kept **on the phone**.
 
-More detail: [architecture.md](architecture.md). Product requirements: [prd.md](prd.md). Tests: [testing.md](testing.md).
+More detail: [architecture.md](architecture.md) and the diagrams in [architecture_diagram.md](architecture_diagram.md). Product requirements: [prd.md](prd.md). Tests: [testing.md](testing.md).
 
 ## Getting started
 
