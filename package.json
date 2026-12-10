@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {
+    "@expo/metro-runtime": "~58.0.19",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/bottom-tabs": "^7.22.0",
     "@react-navigation/native": "^7.5.2",
@@ -17,9 +18,11 @@
     "expo-web-browser": "~58.1.0",
     "firebase": "^10.14.1",
     "react": "19.3.0",
+    "react-dom": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.31.0"
+    "react-native-screens": "~4.31.0",
+    "react-native-web": "^0.21.4"
   },
   "scripts": {
     "start": "expo start",
@@ -32,7 +35,8 @@
     "lint": "expo lint",
     "test:unit": "jest --selectProjects unit functions",
     "test:functional": "jest --selectProjects functional",
-    "test:regression": "expo lint && jest --ci --coverage"
+    "test:regression": "expo lint && jest --ci --coverage",
+    "web:deploy": "expo export -p web && firebase deploy --only hosting"
   },
   "private": true,
   "devDependencies": {

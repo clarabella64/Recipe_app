@@ -20,8 +20,9 @@
   var params = new URLSearchParams(location.search);
   var target = null;
   try { target = JSON.parse(params.get('state') || '{}').r; } catch (e) {}
-  // Only ever send codes back to the app, never to a website.
-  if (target && /^(exp|exps|reciperapp):\/\//.test(target)) {
+  // Only ever send codes back to the app: the phone app, or the Recipe App website (and its test copy on the Mac).
+  var webApp = ['https://recipe-app-a57cd.web.app/', 'https://recipe-app-a57cd.firebaseapp.com/', 'http://localhost:8081/'];
+  if (target && (/^(exp|exps|reciperapp):\/\//.test(target) || webApp.indexOf(target) !== -1)) {
     var url = target + (target.indexOf('?') === -1 ? '?' : '&') + location.search.slice(1);
     var back = document.getElementById('back');
     back.href = url;
