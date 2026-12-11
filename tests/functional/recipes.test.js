@@ -199,3 +199,9 @@ test('a failed request shows the error and keeps the screen usable', async () =>
   expect(await screen.findByText('Error: No recipes came back. Try again.')).toBeTruthy();
   expect(screen.getByText('✨  Suggest recipes for this day')).toBeTruthy();
 });
+
+test('speed: says how long the recipes took', async () => {
+  await openRecipes();
+  await suggest();
+  expect(screen.getByText(/^Ready in \d+ seconds?\.$/)).toBeTruthy();
+});

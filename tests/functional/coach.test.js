@@ -80,3 +80,11 @@ test('Start a new chat clears the conversation and brings back the welcome card'
   expect(screen.getByText('Your nutrition coach')).toBeTruthy();
   expect(screen.queryByText(/carbs behind/)).toBeNull();
 });
+
+test('speed: shows how long the coach took under its reply', async () => {
+  askCoach.mockResolvedValue('Eat more rice.');
+  await render(<CoachScreen />);
+  await fireEvent.press(screen.getByText(STARTER));
+  expect(await screen.findByText('Eat more rice.')).toBeTruthy();
+  expect(screen.getByText(/^Answered in \d+ seconds?$/)).toBeTruthy();
+});

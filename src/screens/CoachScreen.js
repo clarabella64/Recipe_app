@@ -6,6 +6,7 @@ import {
 import { askCoach } from '../services/coach';
 import { colors, radius, spacing, type } from '../theme';
 import { AppButton, Card } from '../components/ui';
+import { sayTime, startStopwatch } from '../utils/stopwatch';
 
 // Example questions on the welcome card. Tapping one sends it.
 const STARTERS = [
@@ -21,8 +22,8 @@ export default function CoachScreen() {
   const [busy, setBusy] = useState(false);
   const scroller = useRef(null);
 
-  // Errors are shown on screen but never sent to the coach.
-  const forCoach = (list) => list.filter((m) => m.role !== 'error');
+  // Errors are shown on screen but never sent to the coach. Only the role and text of each message are sent.
+  const forCoach = (list) => list.filter((m) => m.role !== 'error').map(({ role, text }) => ({ role, text }));
 
   // Sends a question (a tapped starter, or what's typed) with the chat so far, then adds the coach's reply.
   async function send(question) {
@@ -33,9 +34,10 @@ export default function CoachScreen() {
     setChat(next);
     setText('');
     setBusy(true);
+    const seconds = startStopwatch(); // how long the coach took, shown under the reply
     try {
       const reply = await askCoach(next);
-      setChat([...next, { role: 'assistant', text: reply }]);
+      setChat([...next, { role: 'assistant', text: reply, seconds: seconds() }]);
     } catch (e) {
       // Take the question back off and put it back in the box, so it can be asked again.
       setChat([...before, { role: 'error', text: 'Error: ' + e.message }]);
@@ -74,6 +76,7 @@ export default function CoachScreen() {
         {chat.map((m, n) => (
           <View key={n} style={[styles.bubble, m.role === 'user' ? styles.me : m.role === 'error' ? styles.error : styles.coach]}>
             <Text style={[styles.bubbleText, m.role === 'user' && styles.meText, m.role === 'error' && styles.errorText]}>{m.text}</Text>
+            {m.seconds != null && <Text style={styles.took}>Answered in {sayTime(m.seconds)}</Text>}
           </View>
         ))}
 
@@ -172,4 +175,5 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   sendText: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
+  took: { ...type.small, fontSize: 12, marginTop: spacing.xs },
 });

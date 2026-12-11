@@ -14,6 +14,7 @@ import LogSheet from '../components/LogSheet';
 import QuickPicks from '../components/QuickPicks';
 import RecipeDetails from '../components/RecipeDetails';
 import { canLog, recipeItems } from '../utils/fuelinItems';
+import { sayTime, startStopwatch } from '../utils/stopwatch';
 
 const SAVED = 'recipes_by_day'; // { '2026-12-14': [recipes], ... } kept on the phone
 const DINNER_CHOICES = 3; // how many dinners to choose between each day
@@ -158,6 +159,7 @@ export default function RecipesScreen() {
 
   // Asks the recipe function for the chosen day's meals, then saves them for that day.
   async function suggest() {
+    const seconds = startStopwatch(); // how long the whole wait takes, shown when the recipes arrive
     try {
       setBusy(true);
       setStatus('');
@@ -183,6 +185,7 @@ export default function RecipesScreen() {
       const next = { ...keep, [date]: found };
       setByDay(next);
       AsyncStorage.setItem(SAVED, JSON.stringify(next));
+      setStatus(`Ready in ${sayTime(seconds())}.`);
     } catch (e) {
       setStatus('Error: ' + e.message);
     } finally {
