@@ -27,15 +27,17 @@ describe('suggestRecipes', () => {
     expect(mockParse).not.toHaveBeenCalled();
   });
 
-  test('uses the secret key and the Opus model, and returns Claude\'s recipes', async () => {
+  test('uses the secret key and the Opus model at low effort, and returns Claude\'s recipes', async () => {
     expect(await suggest({})).toEqual(recipes);
     expect(Anthropic).toHaveBeenCalledWith({ apiKey: 'test-key' });
-    expect(mockParse.mock.calls[0][0]).toMatchObject({ model: 'claude-opus-5-5', max_tokens: 16000 });
+    expect(mockParse.mock.calls[0][0]).toMatchObject({ model: 'claude-opus-5-5', max_tokens: 8000 });
+    expect(mockParse.mock.calls[0][0].output_config.effort).toBe('low');
     expect(mockParse.mock.calls[0][0].output_config.format).toBeDefined(); // structured output schema
   });
 
-  test('without a day: asks for `count` mixed recipes over the days ahead', async () => {
+  test('without a day: one request for `count` mixed recipes over the days ahead', async () => {
     await suggest({ count: 5, daysAhead: 3, stillToEat: { protein: 300, carb: 600, fat: 120 } });
+    expect(mockParse).toHaveBeenCalledTimes(1);
     expect(prompt()).toContain('Suggest 5 different recipes');
     expect(prompt()).toContain('over the next 3 day(s): protein 300 g, carbs 600 g, fat 120 g');
   });
@@ -46,6 +48,7 @@ describe('suggestRecipes', () => {
     expect(prompt()).toContain('Diet: omnivore.');
     expect(prompt()).toContain('Try to use these foods: no preference.');
     expect(prompt()).toContain('Never use these foods or anything made from them: none.');
+    expect(prompt()).toContain('at most 6 short, clear steps');
   });
 
   test('passes the foods to use and to avoid', async () => {
@@ -55,27 +58,61 @@ describe('suggestRecipes', () => {
     expect(prompt()).toContain('Diet: pescatarian.');
   });
 
-  test('with a day and one dinner: exactly 4 recipes, with the carb level', async () => {
-    await suggest({ day: 'Monday 14 Dec', carbLevel: 'Low carb', stillToEat: { protein: 150, carb: 200, fat: 60 } });
-    expect(prompt()).toContain('Plan one day of eating for Monday 14 Dec: exactly 4 recipes');
-    expect(prompt()).toContain('one Dinner');
-    expect(prompt()).toContain('Fuelin carb level: Low carb.');
-    expect(prompt()).toContain('one serving of each, added together');
-  });
+  describe('with a day', () => {
+    const prompts = () => mockParse.mock.calls.map((c) => c[0].messages[0].content);
+    const day = { day: 'Monday 14 Dec', carbLevel: 'Low carb', stillToEat: { protein: 100, carb: 200, fat: 60 } };
 
-  test('with a day and 3 dinners: 6 recipes, only one dinner counted in the totals', async () => {
-    await suggest({ day: 'Monday 14 Dec', dinnerOptions: 3 });
-    expect(prompt()).toContain('exactly 6 recipes');
-    expect(prompt()).toContain('3 different Dinner options to choose between');
-    expect(prompt()).toContain('Only one Dinner will be eaten');
-    expect(prompt()).not.toContain('Fuelin carb level');
-  });
+    beforeEach(() => {
+      // Each request answers with the meal it was asked for, so we can see they are all put together.
+      mockParse.mockImplementation(async ({ messages }) => {
+        const meal = ['Breakfast', 'Lunch', 'Snack', 'Dinner'].find((m) => messages[0].content.includes(`a ${m}`) || messages[0].content.includes(`${m} options`));
+        return { stop_reason: 'end_turn', parsed_output: { recipes: [{ name: meal, meal }] } };
+      });
+    });
 
-  test.each([
-    [0, 4], [-2, 4], ['abc', 4], [9, 7], [4, 7],
-  ])('dinnerOptions %p is kept between 1 and 4 (gives %p recipes)', async (dinnerOptions, total) => {
-    await suggest({ day: 'Monday 14 Dec', dinnerOptions });
-    expect(prompt()).toContain(`exactly ${total} recipes`);
+    test('asks for Breakfast, Lunch, Snack and Dinner at the same time, each sized to its share', async () => {
+      const { recipes: got } = await suggest(day);
+      expect(mockParse).toHaveBeenCalledTimes(4);
+      expect(got.map((r) => r.meal)).toEqual(['Breakfast', 'Lunch', 'Snack', 'Dinner']);
+      const [b, l, s, d] = prompts();
+      expect(b).toContain('a Breakfast');
+      expect(b).toContain('protein 25 g, carbs 50 g, fat 15 g');
+      expect(l).toContain('protein 30 g, carbs 60 g, fat 18 g');
+      expect(s).toContain('protein 10 g, carbs 20 g, fat 6 g');
+      expect(d).toContain('Write exactly 1 recipe: a Dinner');
+      expect(d).toContain('protein 35 g, carbs 70 g, fat 21 g');
+      for (const p of prompts()) {
+        expect(p).toContain('one day of eating for Monday 14 Dec');
+        expect(p).toContain('Fuelin carb level that day: Low carb.');
+      }
+    });
+
+    test('with 3 dinners: one request asks for 3 Dinner options, only one of which is eaten', async () => {
+      await suggest({ ...day, dinnerOptions: 3, carbLevel: '' });
+      const d = prompts()[3];
+      expect(d).toContain('Write exactly 3 different Dinner options');
+      expect(d).toContain('Only one will be eaten');
+      expect(d).not.toContain('Fuelin carb level');
+    });
+
+    test.each([
+      [0, 1], [-2, 1], ['abc', 1], [9, 4], [4, 4], [2, 2],
+    ])('dinnerOptions %p is kept between 1 and 4 (asks for %p)', async (dinnerOptions, n) => {
+      await suggest({ ...day, dinnerOptions });
+      expect(prompts()[3]).toContain(n === 1 ? 'Write exactly 1 recipe: a Dinner' : `Write exactly ${n} different Dinner options`);
+    });
+
+    test('if some meals fail, the ones that came back are still shown', async () => {
+      mockParse.mockImplementation(async ({ messages }) => (messages[0].content.includes('a Lunch')
+        ? { stop_reason: 'refusal', parsed_output: null }
+        : { stop_reason: 'end_turn', parsed_output: { recipes: [{ name: 'x' }] } }));
+      expect((await suggest(day)).recipes).toHaveLength(3);
+    });
+
+    test('if every meal fails, the error is shown', async () => {
+      mockParse.mockRejectedValue(Object.assign(new Error('overloaded'), { status: 529 }));
+      await expect(suggest(day)).rejects.toMatchObject({ code: 'unavailable', message: 'Claude is busy right now. Try again in a minute.' });
+    });
   });
 
   test.each([

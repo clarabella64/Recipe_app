@@ -65,8 +65,14 @@ const Recipe = z.object({
 });
 const RecipeList = z.object({ recipes: z.array(Recipe) });
 
+// How big a share of the day's food each meal gets when the meals are written one at a time.
+// They add up to 1 with one Dinner (only one Dinner is eaten, however many there are to choose from).
+const MEAL_SHARE = { Breakfast: 0.25, Lunch: 0.3, Snack: 0.1, Dinner: 0.35 };
+
 // Called from the app (signed in to Firebase). Input: stillToEat, include, exclude, dietaryPreference, and for one
 // day also day, carbLevel, cuisines, spice and dinnerOptions. Returns { recipes: [...] }.
+// For one day, Breakfast, Lunch, Snack and the Dinners are written at the same time (4 smaller requests side by
+// side), so the wait is about as long as one meal, not the whole day.
 exports.suggestRecipes = onCall(
   { secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 300, memory: '512MiB', region: 'europe-west2' },
   withClearErrors(async (request) => {
@@ -92,49 +98,70 @@ exports.suggestRecipes = onCall(
       medium: 'medium spicy',
       hot: 'hot and spicy',
     };
-    const extras =
+    // The rules every request shares.
+    const rules =
+      `Diet: ${dietaryPreference}.\n` +
       `Spice level for every recipe: ${SPICE[spice] || SPICE.mild}.\n` +
       (cuisines.length
         ? `Dinner styles to use: ${cuisines.join(', ')}. Make each Dinner a different one of these styles where possible.\n`
         : 'Any dinner style is fine.\n') +
-      'Put the cuisine style of each recipe (for example Mexican, Italian or British) in "cuisine".\n';
-
-    const what = day
-      ? `Plan one day of eating for ${day}: exactly ${3 + dinners} recipes: one Breakfast, one Lunch, one Snack and ` +
-        (dinners > 1 ? `${dinners} different Dinner options to choose between` : 'one Dinner') +
-        ' (put that word in "meal"), for an endurance athlete in the UK.\n' +
-        `Still to eat that day: protein ${stillToEat.protein || 0} g, carbs ${stillToEat.carb || 0} g, ` +
-        `fat ${stillToEat.fat || 0} g.${carbLevel ? ` Fuelin carb level: ${carbLevel}.` : ''} ` +
-        (dinners > 1
-          ? 'Only one Dinner will be eaten, so size them so that Breakfast + Lunch + Snack + any one Dinner comes close to those numbers.\n'
-          : 'Size the recipes so that one serving of each, added together, comes close to those numbers.\n')
-      : `Suggest ${count} different recipes (a mix of breakfast, lunch and dinner) for an endurance athlete in the UK.\n` +
-        `Still to eat over the next ${daysAhead} day(s): protein ${stillToEat.protein || 0} g, ` +
-        `carbs ${stillToEat.carb || 0} g, fat ${stillToEat.fat || 0} g. Size each serving so a day of meals fits that.\n`;
+      'Put the cuisine style of each recipe (for example Mexican, Italian or British) in "cuisine".\n' +
+      `Try to use these foods: ${include.join(', ') || 'no preference'}.\n` +
+      `Never use these foods or anything made from them: ${exclude.join(', ') || 'none'}.\n` +
+      'Use metric quantities, realistic macros per serving, a UK supermarket aisle for each ingredient ' +
+      '(Fruit & veg, Meat, Dairy, Bakery, Tins & jars, Dried goods, Frozen, Herbs & spices, Other), ' +
+      'and at most 6 short, clear steps.';
 
     const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
-    const response = await client.messages.parse({
-      model: 'claude-opus-5-5',
-      max_tokens: 16000,
-      output_config: { effort: 'medium', format: zodOutputFormat(RecipeList) },
-      messages: [{
-        role: 'user',
-        content:
-          what +
-          `Diet: ${dietaryPreference}.\n` +
-          extras +
-          `Try to use these foods: ${include.join(', ') || 'no preference'}.\n` +
-          `Never use these foods or anything made from them: ${exclude.join(', ') || 'none'}.\n` +
-          'Use metric quantities, realistic macros per serving, a UK supermarket aisle for each ingredient ' +
-          '(Fruit & veg, Meat, Dairy, Bakery, Tins & jars, Dried goods, Frozen, Herbs & spices, Other), and short clear steps.',
-      }],
-    });
+    // One request to Claude. Light thinking and a smaller limit keep it quick. Returns the list of recipes.
+    const ask = async (what) => {
+      const response = await client.messages.parse({
+        model: 'claude-opus-5-5',
+        max_tokens: 8000,
+        output_config: { effort: 'low', format: zodOutputFormat(RecipeList) },
+        messages: [{ role: 'user', content: what + rules }],
+      });
+      if (response.stop_reason === 'refusal' || !response.parsed_output) {
+        logger.warn('No recipes returned', { stop_reason: response.stop_reason });
+        throw new HttpsError('unavailable', 'No recipes came back. Try again.');
+      }
+      return response.parsed_output.recipes;
+    };
 
-    if (response.stop_reason === 'refusal' || !response.parsed_output) {
-      logger.warn('No recipes returned', { stop_reason: response.stop_reason });
-      throw new HttpsError('unavailable', 'No recipes came back. Try again.');
+    // No day: one request for a mix of recipes over the days ahead.
+    if (!day) {
+      const recipes = await ask(
+        `Suggest ${count} different recipes (a mix of breakfast, lunch and dinner) for an endurance athlete in the UK.\n` +
+        `Still to eat over the next ${daysAhead} day(s): protein ${stillToEat.protein || 0} g, ` +
+        `carbs ${stillToEat.carb || 0} g, fat ${stillToEat.fat || 0} g. Size each serving so a day of meals fits that.\n`,
+      );
+      return { recipes };
     }
-    return response.parsed_output; // { recipes: [...] }
+
+    // One day: each meal is asked for at the same time, sized to its share of what's still to eat.
+    const share = (meal) => {
+      const s = MEAL_SHARE[meal];
+      const g = (n) => Math.round((Number(n) || 0) * s);
+      return `protein ${g(stillToEat.protein)} g, carbs ${g(stillToEat.carb)} g, fat ${g(stillToEat.fat)} g`;
+    };
+    const intro =
+      `This is part of one day of eating for ${day}, for an endurance athlete in the UK.` +
+      `${carbLevel ? ` Fuelin carb level that day: ${carbLevel}.` : ''}\n`;
+    const parts = [
+      intro + `Write exactly 1 recipe: a Breakfast (put that word in "meal"). One serving should give about ${share('Breakfast')}.\n`,
+      intro + `Write exactly 1 recipe: a Lunch (put that word in "meal"). One serving should give about ${share('Lunch')}.\n`,
+      intro + `Write exactly 1 recipe: a Snack (put that word in "meal"). One serving should give about ${share('Snack')}.\n`,
+      intro +
+        (dinners > 1
+          ? `Write exactly ${dinners} different Dinner options to choose between (put "Dinner" in "meal"). ` +
+            `Only one will be eaten, so one serving of each should give about ${share('Dinner')}.\n`
+          : `Write exactly 1 recipe: a Dinner (put that word in "meal"). One serving should give about ${share('Dinner')}.\n`),
+    ];
+    const results = await Promise.allSettled(parts.map(ask));
+    const recipes = results.filter((r) => r.status === 'fulfilled').flatMap((r) => r.value);
+    // If every meal failed, show the first error. If only some failed, show the meals that came back.
+    if (recipes.length === 0) throw results[0].reason;
+    return { recipes };
   }),
 );
 
