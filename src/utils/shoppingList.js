@@ -18,3 +18,14 @@ export function buildShoppingList(plan) {
   }
   return byAisle; // e.g. { 'Fruit & veg': [...], Dairy: [...] }
 }
+
+// The ingredients for a different number of servings: if a recipe for 1 has 150 g chicken, 2 servings need 300 g.
+// Amounts are rounded to 1 decimal place. Ingredients with no amount (like "salt to taste") stay as they are.
+export function scaleIngredients(ingredients = [], from = 1, to = from) {
+  const factor = to / (from || 1);
+  return ingredients.map((i) => {
+    const q = Number(i.quantity);
+    if (i.quantity == null || i.quantity === '' || Number.isNaN(q)) return i;
+    return { ...i, quantity: Math.round(q * factor * 10) / 10 };
+  });
+}

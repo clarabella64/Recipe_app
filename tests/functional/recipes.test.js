@@ -136,6 +136,23 @@ test('the − and + control changes servings and says "serving" or "servings"', 
   expect(screen.getAllByText('serving')).toHaveLength(6);
 });
 
+test('choosing 2 servings doubles the ingredient amounts, and Method says to use those amounts', async () => {
+  await openRecipes();
+  await suggest();
+  await fireEvent.press(screen.getAllByText('Show recipe ▾')[0]);
+  expect(screen.getByText('• 1 pcs Onion')).toBeTruthy();
+  await fireEvent.press(screen.getAllByLabelText('More')[0]);
+  expect(screen.getByText('For 2 servings')).toBeTruthy();
+  expect(screen.getByText('• 2 pcs Onion')).toBeTruthy();
+  expect(screen.queryByText('• 1 pcs Onion')).toBeNull();
+  await fireEvent.press(screen.getByText('Method'));
+  expect(screen.getByText('The method was written for 1 serving. Use the amounts on the Ingredients tab.')).toBeTruthy();
+  await fireEvent.press(screen.getByText('Ingredients'));
+  await fireEvent.press(screen.getAllByLabelText('Less')[0]);
+  expect(screen.getByText('For 1 serving')).toBeTruthy();
+  expect(screen.getByText('• 1 pcs Onion')).toBeTruthy();
+});
+
 test('Add to my week saves the recipe for that day and says where it went', async () => {
   await openRecipes();
   await suggest();

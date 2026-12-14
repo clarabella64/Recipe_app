@@ -1,4 +1,4 @@
-import { buildShoppingList } from './shoppingList';
+import { buildShoppingList, scaleIngredients } from './shoppingList';
 
 const onion = (quantity) => ({ item: 'Onion', quantity, unit: 'pcs', aisle: 'Fruit & veg' });
 
@@ -55,4 +55,19 @@ test('does not change the recipes it was given', () => {
   const recipe = { servings: 1, ingredients: [onion(1)] };
   buildShoppingList([{ recipe, servings: 5 }]);
   expect(recipe.ingredients[0].quantity).toBe(1);
+});
+
+test('scaleIngredients changes the amounts for the servings chosen', () => {
+  const chicken = { item: 'Chicken breast', quantity: 150, unit: 'g', aisle: 'Meat' };
+  expect(scaleIngredients([chicken], 1, 2)).toEqual([{ ...chicken, quantity: 300 }]);
+  expect(scaleIngredients([chicken], 2, 1)).toEqual([{ ...chicken, quantity: 75 }]);
+  expect(scaleIngredients([onion(1)], 3, 1)[0].quantity).toBe(0.3); // rounded to 1 decimal place
+  expect(scaleIngredients([chicken], 1)).toEqual([chicken]); // no new servings: unchanged
+});
+
+test('scaleIngredients leaves foods with no amount alone, and treats a recipe with no serving count as 1', () => {
+  const salt = { item: 'Salt to taste' };
+  expect(scaleIngredients([salt], 1, 2)).toEqual([salt]);
+  expect(scaleIngredients([onion(1)], undefined, 2)[0].quantity).toBe(2);
+  expect(scaleIngredients(undefined, 1, 2)).toEqual([]);
 });

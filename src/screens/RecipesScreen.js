@@ -14,6 +14,7 @@ import LogSheet from '../components/LogSheet';
 import QuickPicks from '../components/QuickPicks';
 import RecipeDetails from '../components/RecipeDetails';
 import { canLog, recipeItems } from '../utils/fuelinItems';
+import { scaleIngredients } from '../utils/shoppingList';
 import { sayTime, startStopwatch } from '../utils/stopwatch';
 
 const SAVED = 'recipes_by_day'; // { '2026-12-14': [recipes], ... } kept on the phone
@@ -22,8 +23,8 @@ const DINNER_CHOICES = 3; // how many dinners to choose between each day
 const MEAL_ORDER = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1); // "moderate carb" becomes "Moderate carb"
 
-// One recipe card. Tap it to show the ingredients and method. The − / + sets servings, and the button adds it
-// to that day in the plan, or updates the servings if it was already added.
+// One recipe card. Tap it to show the ingredients and method. The − / + sets servings, and the ingredient amounts
+// change to match. The button adds it to that day in the plan, or updates the servings if it was already added.
 // On today or an earlier day, "Log to Fuelin" opens the "Log this?" box. onLogged() runs after a log or undo.
 function RecipeCard({ recipe, day, onLogged }) {
   const [open, setOpen] = useState(false);
@@ -54,9 +55,11 @@ function RecipeCard({ recipe, day, onLogged }) {
 
       {open && (
         <RecipeDetails
-          ingredients={recipe.ingredients}
+          ingredients={scaleIngredients(recipe.ingredients, recipe.servings, servings)}
           steps={recipe.steps}
-          note={`For ${recipe.servings} ${recipe.servings === 1 ? 'serving' : 'servings'}`}
+          note={`For ${servings} ${servings === 1 ? 'serving' : 'servings'}`}
+          methodNote={servings === recipe.servings ? undefined
+            : `The method was written for ${recipe.servings} ${recipe.servings === 1 ? 'serving' : 'servings'}. Use the amounts on the Ingredients tab.`}
         />
       )}
 
