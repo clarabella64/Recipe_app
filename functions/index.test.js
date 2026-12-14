@@ -260,4 +260,10 @@ describe('askCoach', () => {
     mockCreate.mockResolvedValue(answer([{ type: 'text', text: '   ' }]));
     expect((await ask({ fuelinToken: 't', chat })).reply).toBe('I had nothing to say to that. Try asking another way.');
   });
+
+  test('thinks lightly and keeps answers short, so replies come back quickly', async () => {
+    await ask({ fuelinToken: 't', chat });
+    expect(call().output_config.effort).toBe('low');
+    expect(call().system).toContain('about 150 words at most');
+  });
 });

@@ -195,7 +195,9 @@ How to work:
   carbohydrate and fat in grams next to Fuelin's target for that meal.
 - You can only read Fuelin. If asked to log food or change anything, say they need
   to do that in the Fuelin app.
-- Keep answers short and easy to read on a phone. Use plain text, not tables.
+- Keep answers short and easy to read on a phone: about 150 words at most, unless the
+  athlete asks for a full meal plan. Use plain text, not tables.
+- Read only the Fuelin data the question needs, usually one or two tools.
 - You give general sports nutrition guidance, not medical advice.`;
 }
 
@@ -227,7 +229,7 @@ exports.askCoach = onCall(
       const response = await client.beta.messages.create({
         model: 'claude-opus-5-5',
         max_tokens: 16000,
-        output_config: { effort: 'medium' },
+        output_config: { effort: 'low' },
         betas: ['mcp-client-2025-11-20', 'server-side-fallback-2026-07-01'],
         fallbacks: 'default',
         system: coachInstructions(today, include, exclude),
