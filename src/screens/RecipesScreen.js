@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getWeeklyMacros } from '../services/macros';
+import { getSavedWeek, getWeeklyMacros } from '../services/macros';
 import { loadPrefs } from '../services/preferences';
 import { getRecipes } from '../services/recipes';
 import { addToPlan } from '../services/plan';
@@ -142,6 +142,8 @@ export default function RecipesScreen() {
 
   useEffect(() => {
     AsyncStorage.getItem(SAVED).then((raw) => raw && setByDay(JSON.parse(raw)));
+    // Show the last week read straight away, then the one from Fuelin (re-used if read in the last minute).
+    getSavedWeek().then((saved) => saved && setWeek((now) => now || saved));
     getWeeklyMacros()
       .then((w) => {
         setWeek(w);
@@ -163,7 +165,7 @@ export default function RecipesScreen() {
     try {
       setBusy(true);
       setStatus('');
-      // Read Fuelin again so anything logged since opening the app counts.
+      // Read Fuelin again if the last read is over a minute old, so anything logged since counts.
       const fresh = await getWeeklyMacros();
       setWeek(fresh);
       const d = fresh.days.find((x) => x.date === date) || selected;
@@ -195,7 +197,7 @@ export default function RecipesScreen() {
 
   // After a log or undo, read Fuelin again so "Still to eat that day" is up to date.
   function refreshWeek() {
-    getWeeklyMacros().then(setWeek).catch(() => {});
+    getWeeklyMacros({ fresh: true }).then(setWeek).catch(() => {});
   }
 
   const isError = status.startsWith('Error');

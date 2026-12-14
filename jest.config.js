@@ -15,6 +15,7 @@ const app = {
   preset: 'jest-expo',
   transformIgnorePatterns,
   setupFiles: ['<rootDir>/jest.setup.js'],
+  setupFilesAfterEnv: ['<rootDir>/jest.after.js'],
 };
 
 module.exports = {

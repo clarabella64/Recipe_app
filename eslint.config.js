@@ -12,7 +12,7 @@ module.exports = defineConfig([
   {
     // Test files: allow Jest's globals, and allow jest.mock(...) above the imports
     // (Jest moves those calls to the top anyway, so the order is correct when it runs).
-    files: ['**/*.test.js', 'tests/**/*.js', 'jest.setup.js'],
+    files: ['**/*.test.js', 'tests/**/*.js', 'jest.setup.js', 'jest.after.js'],
     languageOptions: {
       globals: globals.jest,
     },

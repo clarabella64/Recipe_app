@@ -114,3 +114,12 @@ test('a Fuelin error is shown on screen', async () => {
   await render(<WeekScreen />);
   expect(await screen.findByText('Error: Fuelin is down')).toBeTruthy();
 });
+
+test('speed: the last week read shows straight away, with its date, while Fuelin is asked again', async () => {
+  const saved = { ...summariseWeek(WEEK), readAt: new Date(2026, 11, 8, 18, 5).getTime() };
+  await AsyncStorage.setItem('last_week_read', JSON.stringify(saved));
+  callTool.mockReturnValue(new Promise(() => {})); // Fuelin never answers
+  await render(<WeekScreen />);
+  expect(await screen.findByText('Week so far')).toBeTruthy();
+  expect(screen.getByText('Updated from Fuelin on Tue 8 Dec at 18:05 · pull down to refresh')).toBeTruthy();
+});

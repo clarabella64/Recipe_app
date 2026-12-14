@@ -1,10 +1,11 @@
 // This week tab: Fuelin sign-in, what's still to eat until Sunday, the week's totals and a card for each day.
-// It re-reads Fuelin when the tab opens, when the app comes back to the front, and on pull-down.
+// It shows the last week read straight away, then reads Fuelin again when the tab opens (if the last read is over
+// a minute old), when the app comes back to the front, and on pull-down or Refresh.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { signIn, signOut, getAccessToken } from '../services/fuelinAuth';
-import { getWeeklyMacros } from '../services/macros';
+import { forgetWeek, getSavedWeek, getWeeklyMacros } from '../services/macros';
 import { dayCalories, dayLabel, kcal, todayISO } from '../utils/macros';
 import { colors, macro, radius, spacing, type } from '../theme';
 import { AppButton, Card, MacroPills, Tag } from '../components/ui';
@@ -82,15 +83,25 @@ export default function WeekScreen() {
   const [updated, setUpdated] = useState(null); // when Fuelin was last read
   const loading = useRef(false); // stops two reads running at once
 
-  // Reads the week from Fuelin.
-  const load = useCallback(async () => {
+  // Show the last week read straight away, while Fuelin is asked again.
+  useEffect(() => {
+    getSavedWeek().then((saved) => {
+      if (!saved) return;
+      setWeek((now) => now || saved);
+      setUpdated((now) => now || new Date(saved.readAt));
+    });
+  }, []);
+
+  // Reads the week from Fuelin. fresh: true always asks Fuelin; otherwise a read from the last minute is used.
+  const load = useCallback(async (fresh = false) => {
     if (loading.current) return;
     loading.current = true;
     try {
       setBusy(true);
       setStatus('');
-      setWeek(await getWeeklyMacros());
-      setUpdated(new Date());
+      const w = await getWeeklyMacros({ fresh });
+      setWeek(w);
+      setUpdated(new Date(w.readAt));
     } catch (e) {
       setStatus('Error: ' + e.message);
     } finally {
@@ -100,26 +111,26 @@ export default function WeekScreen() {
   }, []);
 
   // Reads Fuelin again if signed in.
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (fresh = false) => {
     const t = await getAccessToken().catch(() => null);
     setSignedIn(!!t);
-    if (t) await load();
+    if (t) await load(fresh);
   }, [load]);
 
   // Fuelin can't tell the app when food is logged, so the app asks again:
-  // 1. every time this tab is opened,
+  // 1. every time this tab is opened (unless it read Fuelin in the last minute),
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
   // 2. every time Claire comes back to the app (for example after logging food in the Fuelin app),
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refresh(); });
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') refresh(true); });
     return () => sub.remove();
   }, [refresh]);
 
   // 3. and when she pulls the page down.
   async function pullToRefresh() {
     setPulling(true);
-    await load();
+    await load(true);
     setPulling(false);
   }
 
@@ -141,7 +152,7 @@ export default function WeekScreen() {
             Sign in to see your macros for the week and get recipes that fit them.
           </Text>
           <AppButton title="Sign in to Fuelin" onPress={async () => {
-            try { await signIn(); setSignedIn(true); load(); } catch (e) { setStatus('Error: ' + e.message); }
+            try { await signIn(); setSignedIn(true); load(true); } catch (e) { setStatus('Error: ' + e.message); }
           }} />
         </Card>
       )}
@@ -150,7 +161,7 @@ export default function WeekScreen() {
       {!!status && <Text style={styles.error}>{status}</Text>}
       {week && updated && (
         <Text style={styles.status}>
-          Updated from Fuelin at {updated.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · pull down to refresh
+          Updated from Fuelin {updated.toDateString() === new Date().toDateString() ? '' : `on ${updated.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} `}at {updated.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · pull down to refresh
         </Text>
       )}
 
@@ -199,9 +210,9 @@ export default function WeekScreen() {
       {/* Shown whenever signed in, even if loading failed, so an expired Fuelin sign-in can always be fixed. */}
       {signedIn && (
         <View style={styles.buttons}>
-          <AppButton variant="secondary" title={busy ? 'Refreshing…' : '↻  Refresh'} busy={busy} onPress={load} />
+          <AppButton variant="secondary" title={busy ? 'Refreshing…' : '↻  Refresh'} busy={busy} onPress={() => load(true)} />
           <AppButton variant="outline" title="Sign out of Fuelin" onPress={async () => {
-            await signOut(); setSignedIn(false); setWeek(null); setStatus('');
+            await signOut(); await forgetWeek(); setSignedIn(false); setWeek(null); setStatus('');
           }} />
         </View>
       )}
